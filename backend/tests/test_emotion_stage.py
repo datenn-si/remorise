@@ -98,7 +98,24 @@ async def test_emotion_input_excludes_undisclosed_content_and_summary(
     assert "何か忘れていることがあります" in prompt
     assert "会話要約" not in prompt
     assert "現在の状態:" in prompt
-    assert "好感度=50" in prompt
+    assert "好感度=50（範囲 0〜200）" in prompt
+    assert "だけ-5〜5の範囲で変えてください。" in prompt
+    scaled = Settings(affinity_min=10, affinity_max=180, affinity_delta_limit=3)
+    state = make_state()
+    state.affinity = 98
+    await analyze_emotion(
+        client,
+        scaled,
+        "今日は楽しかった",
+        state,
+        [],
+        session_factory=factory,
+        message_id=1,
+        now=NOW,
+    )
+    scaled_prompt = json.dumps(client.requests[1]["messages"], ensure_ascii=False)
+    assert "好感度=98（範囲 10〜180）" in scaled_prompt
+    assert "だけ-3〜3の範囲で変えてください。" in scaled_prompt
     await engine.dispose()
 
 

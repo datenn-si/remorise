@@ -325,6 +325,8 @@ def test_emotion_content_includes_profile_and_birthday_notice() -> None:
         datetime.now().astimezone(),
         profile=profile,
         birthday_today=True,
+        affinity_min=0,
+        affinity_max=200,
     )
     assert "ユーザーの基本情報:" in content
     assert "名前: タロウ" in content
@@ -339,6 +341,8 @@ def test_emotion_content_includes_profile_and_birthday_notice() -> None:
         None,
         datetime.now().astimezone(),
         profile=profile,
+        affinity_min=0,
+        affinity_max=200,
     )
     assert "名前: タロウ" in plain
     assert "誕生日です" not in plain
