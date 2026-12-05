@@ -71,12 +71,20 @@ async def get_character_state(
 
 @router.patch("/state", response_model=CharacterStateResponse)
 async def update_character_state(
-    payload: CharacterStateUpdate, session: AsyncSession = Depends(get_db)
+    payload: CharacterStateUpdate,
+    request: Request,
+    session: AsyncSession = Depends(get_db),
 ) -> CharacterState:
     state = await session.get(CharacterState, 1)
     if state is None:
         raise HTTPException(status_code=404, detail={"code": "character_state_not_found"})
     changes = payload.model_dump(exclude_unset=True)
+    if "affinity" in changes:
+        settings = request.app.state.settings
+        changes["affinity"] = max(
+            settings.affinity_min,
+            min(settings.affinity_max, changes["affinity"]),
+        )
     before_emotion, before_affinity = state.emotion, state.affinity
     for key, value in changes.items():
         setattr(state, key, value)
