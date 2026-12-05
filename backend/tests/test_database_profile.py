@@ -12,8 +12,11 @@ wrong database. An explicit DATABASE_URL still wins over any
 profile.
 """
 
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
+from sqlalchemy.engine import make_url
 
 from app.config import Settings, database_file_name, is_valid_profile_name
 
@@ -67,7 +70,8 @@ def test_database_path_with_profile_folds_the_case(tmp_path) -> None:
 def test_effective_database_url_uses_the_profile_file(tmp_path) -> None:
     settings = Settings(remorise_data_dir=tmp_path, remorise_profile="dev")
     url = settings.effective_database_url("remora", settings.remorise_profile)
-    assert url.endswith("characters/remora/remorise.dev.db")
+    expected = tmp_path / "characters" / "remora" / "remorise.dev.db"
+    assert Path(make_url(url).database) == expected
 
 
 def test_database_url_wins_over_a_profile(tmp_path) -> None:
