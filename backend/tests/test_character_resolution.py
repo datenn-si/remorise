@@ -3,6 +3,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from sqlalchemy.engine import make_url
 
 from app.config import DEFAULT_CHARACTER_ID, Settings
 from app.main import create_app
@@ -123,8 +124,8 @@ def test_resolve_character_invalid_requested_profile_falls_back(tmp_path) -> Non
 def test_effective_database_url_is_per_character(tmp_path) -> None:
     settings = Settings(remorise_data_dir=tmp_path)
     url = settings.effective_database_url("sample")
-    expected = (tmp_path / "characters" / "sample" / "remorise.db").as_posix()
-    assert url.endswith(expected)
+    expected = tmp_path / "characters" / "sample" / "remorise.db"
+    assert Path(make_url(url).database) == expected
 
 
 def test_effective_database_url_explicit_value_wins(tmp_path) -> None:
