@@ -100,6 +100,7 @@ async def test_emotion_input_excludes_undisclosed_content_and_summary(
     assert "現在の状態:" in prompt
     assert "好感度=50（範囲 0〜200）" in prompt
     assert "だけ-5〜5の範囲で変えてください。" in prompt
+    assert "好感度は0〜200の尺度で、200に達するまでは上限ではありません。" in prompt
     scaled = Settings(affinity_min=10, affinity_max=180, affinity_delta_limit=3)
     state = make_state()
     state.affinity = 98
@@ -116,6 +117,7 @@ async def test_emotion_input_excludes_undisclosed_content_and_summary(
     scaled_prompt = json.dumps(client.requests[1]["messages"], ensure_ascii=False)
     assert "好感度=98（範囲 10〜180）" in scaled_prompt
     assert "だけ-3〜3の範囲で変えてください。" in scaled_prompt
+    assert "好感度は10〜180の尺度で、180に達するまでは上限ではありません。" in scaled_prompt
     await engine.dispose()
 
 
