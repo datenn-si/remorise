@@ -157,7 +157,7 @@ class Settings(BaseSettings):
     # it moves.
     sprite_motion_enabled: bool = True
     sprite_motion_amplitude: float = Field(default=1.0, ge=0.0, le=2.0)
-    sprite_motion_speed: float = Field(default=1.0, gt=0.0, le=3.0)
+    sprite_motion_speed: float = Field(default=1.0, ge=0.1, le=3.0)
     sprite_motion_overscan: float = Field(default=1.06, ge=1.0, le=1.5)
 
     @model_validator(mode="after")
