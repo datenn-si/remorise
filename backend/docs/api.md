@@ -413,6 +413,12 @@ API キーの値自体は返されず、データベース URL は公開され�
 感情の強さは `[0, 1]` の範囲内でなければならず、好感度は `[0, 200]` の範囲内でなければなりません。
 `emotion` と `secondary_emotion` は `neutral`、`happy`、`sad`、`angry`、`embarrassed`、`surprised`、`anxious`、`affectionate`、`puzzled` のいずれかです。更新された状態を返します。
 
+送信した項目に `null` は使えず、送ると `422` になります。
+例外は `secondary_emotion` で、`null` はその副次的な感情を消します。
+省略した項目は変更されません。
+
+好感度は `[0, 200]` の検査のあと、設定の `affinity_min` / `affinity_max` の範囲にクランプして保存します。
+
 `404 character_state_not_found` を返すのは、データベースの初期化が完了していない場合だけです。
 
 ## 長期記憶
