@@ -7,9 +7,13 @@ import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.config import Settings
-from app.database.models import CharacterState, Memory
+from app.database.models import CharacterState, Memory, StateHistory
 from app.database.session import create_engine, initialize_database
-from app.services.emotion_service import _EMOTION_SYSTEM_PROMPT, analyze_emotion
+from app.services.emotion_service import (
+    _EMOTION_SYSTEM_PROMPT,
+    analyze_emotion,
+    state_history_lines,
+)
 from app.services.memory_store import DeliveredMemory
 
 NOW = datetime(2026, 11, 12, 12, 0, tzinfo=UTC)
@@ -98,7 +102,26 @@ async def test_emotion_input_excludes_undisclosed_content_and_summary(
     assert "何か忘れていることがあります" in prompt
     assert "会話要約" not in prompt
     assert "現在の状態:" in prompt
-    assert "好感度=50" in prompt
+    assert "好感度=50（範囲 0〜200）" in prompt
+    assert "だけ-5〜5の範囲で変えてください。" in prompt
+    assert "好感度は0〜200の尺度で、200に達するまでは上限ではありません。" in prompt
+    scaled = Settings(affinity_min=10, affinity_max=180, affinity_delta_limit=3)
+    state = make_state()
+    state.affinity = 98
+    await analyze_emotion(
+        client,
+        scaled,
+        "今日は楽しかった",
+        state,
+        [],
+        session_factory=factory,
+        message_id=1,
+        now=NOW,
+    )
+    scaled_prompt = json.dumps(client.requests[1]["messages"], ensure_ascii=False)
+    assert "好感度=98（範囲 10〜180）" in scaled_prompt
+    assert "だけ-3〜3の範囲で変えてください。" in scaled_prompt
+    assert "好感度は10〜180の尺度で、180に達するまでは上限ではありません。" in scaled_prompt
     await engine.dispose()
 
 
@@ -128,6 +151,29 @@ async def test_emotion_failure_returns_none(tmp_path: Path) -> None:
 
 def test_emotion_prompt_requires_japanese_mood_and_reason() -> None:
     assert "mood と reason は日本語で書いてください" in _EMOTION_SYSTEM_PROMPT
+
+
+def test_state_history_lines_omit_reasons() -> None:
+    rows = [
+        StateHistory(
+            emotion_before="neutral",
+            emotion_after="happy",
+            affinity_before=100,
+            affinity_after=100,
+            reason="好感度が上限に達しているため",
+        ),
+        StateHistory(
+            emotion_before="happy",
+            emotion_after="happy",
+            affinity_before=100,
+            affinity_after=102,
+            reason="",
+        ),
+    ]
+    assert state_history_lines(rows) == [
+        "- 感情 neutral→happy / 好感度 +0",
+        "- 感情 happy→happy / 好感度 +2",
+    ]
 
 
 def test_emotion_prompt_treats_abuse_as_an_anger_trigger() -> None:
