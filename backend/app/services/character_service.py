@@ -4,7 +4,12 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from app.config import DEFAULT_CHARACTER_ID
+from app.config import (
+    APP_VERSION,
+    DATA_VERSION_FILE_NAME,
+    DEFAULT_CHARACTER_ID,
+    is_character_database_file,
+)
 from app.schemas.character import CharacterConfig
 
 logger = logging.getLogger(__name__)
@@ -32,42 +37,147 @@ def is_valid_character_id(character_id: str) -> bool:
     )
 
 
+def _try_load(directory: Path) -> CharacterConfig | None:
+    try:
+        return load_character(directory / "character.json")
+    except (OSError, ValueError, ValidationError):
+        return None
+
+
+def _bundled_default(
+    bundled_characters_directory: Path,
+) -> tuple[CharacterConfig, Path, str, bool]:
+    directory = bundled_characters_directory / DEFAULT_CHARACTER_ID
+    return (
+        load_character(directory / "character.json"),
+        directory,
+        DEFAULT_CHARACTER_ID,
+        True,
+    )
+
+
 def resolve_character(
-    data_directory: Path, bundled_directory: Path, character_id: str
-) -> tuple[CharacterConfig, Path, str]:
+    data_directory: Path,
+    bundled_characters_directory: Path,
+    *,
+    user_character_id: str = "",
+    official_character_id: str = "",
+) -> tuple[CharacterConfig, Path, str, bool]:
     """Resolve the one character this server runs.
 
-    The requested id names a folder under the data directory's
-    characters/ folder. An unavailable selection (unknown id,
-    missing or invalid profile) is an error: it is logged as one
-    and the run falls back to the default character, whose own
-    data folder wins over the bundled copy when it has a loadable
-    profile. Only the bundled default failing to load is fatal.
-    Returns the profile, the directory it was loaded from, and the
-    resolved id.
+    User characters are read only from the data directory's
+    ``characters/`` folder, and a folder without a loadable profile
+    is not one. Official characters are read only from the bundled
+    characters directory, so a same-named data folder cannot hide
+    the bundled files. Returns the profile, the directory it was
+    loaded from, the resolved id, and whether the character is
+    official (its database then lives under ``official_characters/``).
+    An unavailable selection is logged and the run falls back to the
+    bundled default. Only the bundled default failing to load is fatal.
     """
-    if character_id != DEFAULT_CHARACTER_ID:
-        directory = data_directory / "characters" / character_id
-        if is_valid_character_id(character_id):
-            try:
-                return load_character(directory / "character.json"), directory, character_id
-            except (OSError, ValueError, ValidationError):
-                pass
+    user_character_id = user_character_id.strip()
+    official_character_id = official_character_id.strip()
+    if user_character_id and official_character_id:
+        raise ValueError(
+            "REMORISE_CHARACTER_ID and REMORISE_OFFICIAL_CHARACTER_ID cannot both be set"
+        )
+
+    if user_character_id:
+        directory = data_directory / "characters" / user_character_id
+        if is_valid_character_id(user_character_id):
+            loaded = _try_load(directory)
+            if loaded is not None:
+                return loaded, directory, user_character_id, False
         logger.error(
             "Character '%s' is not available at %s; falling back to '%s'",
-            character_id,
+            user_character_id,
             directory,
             DEFAULT_CHARACTER_ID,
         )
-    directory = data_directory / "characters" / DEFAULT_CHARACTER_ID
-    try:
-        return load_character(directory / "character.json"), directory, DEFAULT_CHARACTER_ID
-    except (OSError, ValueError, ValidationError):
-        return (
-            load_character(bundled_directory / "character.json"),
-            bundled_directory,
+        return _bundled_default(bundled_characters_directory)
+
+    if official_character_id and official_character_id != DEFAULT_CHARACTER_ID:
+        directory = bundled_characters_directory / official_character_id
+        if is_valid_character_id(official_character_id):
+            loaded = _try_load(directory)
+            if loaded is not None:
+                return loaded, directory, official_character_id, True
+        logger.error(
+            "Character '%s' is not available at %s; falling back to '%s'",
+            official_character_id,
+            directory,
             DEFAULT_CHARACTER_ID,
         )
+        return _bundled_default(bundled_characters_directory)
+
+    return _bundled_default(bundled_characters_directory)
+
+
+def data_version_file(data_directory: Path) -> Path:
+    return data_directory / DATA_VERSION_FILE_NAME
+
+
+def read_data_version(data_directory: Path) -> str | None:
+    try:
+        text = data_version_file(data_directory).read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return text or None
+
+
+def write_data_version(data_directory: Path, version: str = APP_VERSION) -> None:
+    data_directory.mkdir(parents=True, exist_ok=True)
+    data_version_file(data_directory).write_text(version + "\n", encoding="utf-8")
+
+
+def _character_database_files(directory: Path) -> list[Path]:
+    if not directory.is_dir():
+        return []
+    return sorted(
+        path
+        for path in directory.iterdir()
+        if path.is_file() and is_character_database_file(path.name)
+    )
+
+
+def move_legacy_official_databases(
+    data_directory: Path, bundled_characters_directory: Path
+) -> None:
+    """Move v0.1.0 official-character databases into official_characters/.
+
+    Callers gate this on a missing version stamp. For each bundled
+    official character, database files move from ``characters/<id>/``
+    only when ``official_characters/<id>/`` has none yet. Definition
+    files stay behind.
+    """
+    if not bundled_characters_directory.is_dir():
+        return
+    for child in sorted(bundled_characters_directory.iterdir()):
+        if not child.is_dir() or not is_valid_character_id(child.name):
+            continue
+        if not (child / "character.json").is_file():
+            continue
+        old = data_directory / "characters" / child.name
+        new = data_directory / "official_characters" / child.name
+        old_files = _character_database_files(old)
+        if not old_files or _character_database_files(new):
+            continue
+        new.mkdir(parents=True, exist_ok=True)
+        for path in old_files:
+            path.replace(new / path.name)
+        logger.info("Moved official character databases for '%s' to %s", child.name, new)
+
+
+def prepare_character_data(data_directory: Path, bundled_characters_directory: Path) -> None:
+    """Rewrite the data-directory version stamp, moving databases once.
+
+    A missing stamp means v0.1.0 layout. The move runs only then;
+    writing the stamp is what stops every later startup from moving
+    again, whatever version the stamp is then updated to.
+    """
+    if read_data_version(data_directory) is None:
+        move_legacy_official_databases(data_directory, bundled_characters_directory)
+    write_data_version(data_directory)
 
 
 def resolve_character_asset_directory(character_directory: Path) -> Path:

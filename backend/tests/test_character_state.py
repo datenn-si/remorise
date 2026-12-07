@@ -147,7 +147,7 @@ async def test_empty_data_directory_uses_default_character_and_asset_fallback(
     data_directory = tmp_path / "empty-data"
     app = create_app(Settings(remorise_data_dir=data_directory))
     async with app.router.lifespan_context(app):
-        assert (data_directory / "characters" / "remora" / "remorise.db").is_file()
+        assert (data_directory / "official_characters" / "remora" / "remorise.db").is_file()
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://test"
         ) as client:

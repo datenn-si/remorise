@@ -166,6 +166,53 @@ def test_parse_args_accepts_a_character():
     assert dev.parse_args([]).character is None
 
 
+def test_resolve_official_character_id_prefers_the_argument():
+    env = {dev.OFFICIAL_CHARACTER_ENV_VAR: "from-env"}
+    assert dev.resolve_official_character_id("from-cli", env) == "from-cli"
+    assert dev.resolve_official_character_id(None, env) == "from-env"
+    assert dev.resolve_official_character_id(None, {}) is None
+    assert dev.resolve_official_character_id("  ", env) == "from-env"
+    assert dev.resolve_official_character_id(" remora ", {}) == "remora"
+
+
+def test_backend_environment_sets_the_official_character_variable():
+    base = {"PATH": "/usr/bin"}
+    assert dev.OFFICIAL_CHARACTER_ENV_VAR not in dev.backend_environment(None, base)
+    env = dev.backend_environment(None, base, official_character_id="remora")
+    assert env[dev.OFFICIAL_CHARACTER_ENV_VAR] == "remora"
+    assert env["PATH"] == "/usr/bin"
+
+
+def test_build_services_passes_the_official_character_to_the_backend():
+    built = dev.build_services("127.0.0.1", official_character_id="remora")
+    services = {name: env for name, _command, _cwd, env in built}
+    backend_env = services["backend"]
+    assert backend_env is not None
+    assert backend_env[dev.OFFICIAL_CHARACTER_ENV_VAR] == "remora"
+
+
+def test_parse_args_accepts_an_official_character():
+    assert dev.parse_args(["--official-character", "remora"]).official_character == "remora"
+    assert dev.parse_args([]).official_character is None
+
+
+def test_main_rejects_both_character_selections(capsys):
+    assert dev.main(["--character", "sample", "--official-character", "remora"]) == 2
+    assert "Cannot select both" in capsys.readouterr().err
+
+
+def test_main_rejects_a_character_argument_when_the_official_env_is_set(monkeypatch, capsys):
+    monkeypatch.setenv(dev.OFFICIAL_CHARACTER_ENV_VAR, "remora")
+    assert dev.main(["--character", "sample"]) == 2
+    assert "Cannot select both" in capsys.readouterr().err
+
+
+def test_main_rejects_an_official_argument_when_the_user_env_is_set(monkeypatch, capsys):
+    monkeypatch.setenv(dev.CHARACTER_ENV_VAR, "sample")
+    assert dev.main(["--official-character", "remora"]) == 2
+    assert "Cannot select both" in capsys.readouterr().err
+
+
 def test_resolve_profile_prefers_the_argument():
     env = {dev.PROFILE_ENV_VAR: "from-env"}
     assert dev.resolve_profile("from-cli", env) == "from-cli"

@@ -40,11 +40,15 @@ API でない未知のパスはクライアント側ルーティングのため�
 
 ### ユーザーデータフォルダ
 
-データディレクトリの既定値はドキュメントフォルダ内の `Remorise` フォルダで、ユーザーのキャラクターが `characters/<id>/` に入り、各キャラクターのデータベースはそのフォルダ内の `remorise.db` です。
+データディレクトリの既定値はドキュメントフォルダ内の `Remorise` フォルダです。
+ユーザーキャラクターは `characters/<id>/` に入り、そのデータベースも同じフォルダの `remorise.db` です。
+公式キャラクターのデータベースは `official_characters/<id>/remorise.db` です。
 
 ### キャラクターの選択
 
-動かすキャラクターは `REMORISE_CHARACTER_ID`（または起動引数 `--character`）で選び、既定は `remora` で、同梱のフォールバックは `../characters/remora/` です。
+ユーザーキャラクターは `REMORISE_CHARACTER_ID`（または起動引数 `--character`）で、公式キャラクターは `REMORISE_OFFICIAL_CHARACTER_ID`（または起動引数 `--official-character`）で選びます。
+両方を指定すると起動時エラーになります。
+どちらの指定も無ければ公式の `remora` で、解決できない指定のフォールバックも同梱の `../characters/remora/` です。
 
 ### LLM サーバーの起動
 
@@ -66,7 +70,8 @@ API ドキュメントは `http://127.0.0.1:8000/docs` で利用でき、エン�
 
 フロントエンドは `../frontend` にあります。
 
-キャラクターの設定とアセットは、選択されたキャラクター ID の `REMORISE_DATA_DIR/characters/<id>/` から読み、無ければ `../characters/remora/` にフォールバックします。
+ユーザーキャラクターの設定とアセットは `REMORISE_DATA_DIR/characters/<id>/` から、公式キャラクターの設定とアセットは同梱の `../characters/<id>/` から読みます。
+解決できない指定は `../characters/remora/` にフォールバックします。
 
 SQLite にはチャットメッセージ、要約、記憶、キャラクターの状態、状態履歴が保存されます。
 スキーマは起動時に現在のモデル定義から作成され（`create_all`）、その後マイグレーションが走ります（スキーマ版数は `schema_version` テーブルで管理され、現在の版数は 3 です）。

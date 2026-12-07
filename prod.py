@@ -1,7 +1,8 @@
 """Start Remorise in production mode: one backend process, no reload.
 
 Usage:
-    python prod.py [--host ADDRESS] [--build] [--character ID] [--profile NAME]
+    python prod.py [--host ADDRESS] [--build] [--character ID]
+        [--official-character ID] [--profile NAME]
 """
 
 import argparse
@@ -145,11 +146,24 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--character",
         default=None,
         help=(
-            "character id to run: the folder name under the data "
+            "user character id to run: the folder name under the data "
             "directory's characters/ folder (default: the "
-            "REMORISE_CHARACTER_ID environment variable, or remora). "
+            "REMORISE_CHARACTER_ID environment variable). "
+            "An unavailable id falls back to the official remora with "
+            "an error in the backend log. Cannot be combined with "
+            "--official-character."
+        ),
+    )
+    parser.add_argument(
+        "--official-character",
+        default=None,
+        help=(
+            "official character id to run: the folder name under the "
+            "bundled characters/ folder (default: the "
+            "REMORISE_OFFICIAL_CHARACTER_ID environment variable, or "
+            "remora when neither namespace is selected). "
             "An unavailable id falls back to remora with an error "
-            "in the backend log."
+            "in the backend log. Cannot be combined with --character."
         ),
     )
     parser.add_argument(
@@ -175,6 +189,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Invalid --host value: {error}", file=sys.stderr, flush=True)
         return 2
     character_id = _dev.resolve_character_id(args.character)
+    official_character_id = _dev.resolve_official_character_id(args.official_character)
+    selection_error = _dev.character_selection_error(character_id, official_character_id)
+    if selection_error is not None:
+        print(selection_error, file=sys.stderr, flush=True)
+        return 2
     profile = _dev.resolve_profile(args.profile)
 
     if args.build:
@@ -193,7 +212,9 @@ def main(argv: list[str] | None = None) -> int:
         proc = subprocess.Popen(
             server_command(host),
             cwd=ROOT / "backend",
-            env=_dev.backend_environment(character_id, profile=profile),
+            env=_dev.backend_environment(
+                character_id, profile=profile, official_character_id=official_character_id
+            ),
             creationflags=creationflags,
             start_new_session=not IS_WINDOWS,
         )

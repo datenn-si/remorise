@@ -18,6 +18,9 @@ from pathlib import Path
 os.environ.setdefault("LLM_BASE_URL", "http://127.0.0.1:9931/v1")
 os.environ.setdefault("LLM_API_KEY", "test-api-key")
 os.environ.setdefault("LLM_MODEL", "test-model")
+# Startup writes a version stamp in the data directory and may move
+# databases. The suite must not do that in the developer's real folder.
+os.environ["REMORISE_DATA_DIR"] = tempfile.mkdtemp(prefix="remorise-test-data-")
 
 from app.config import Settings
 

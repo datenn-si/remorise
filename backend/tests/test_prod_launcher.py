@@ -127,3 +127,13 @@ def test_main_rejects_an_invalid_host(capsys):
 def test_parse_args_accepts_a_character():
     assert prod.parse_args(["--character", "sample"]).character == "sample"
     assert prod.parse_args([]).character is None
+
+
+def test_parse_args_accepts_an_official_character():
+    assert prod.parse_args(["--official-character", "remora"]).official_character == "remora"
+    assert prod.parse_args([]).official_character is None
+
+
+def test_main_rejects_both_character_selections(capsys):
+    assert prod.main(["--character", "sample", "--official-character", "remora"]) == 2
+    assert "Cannot select both" in capsys.readouterr().err

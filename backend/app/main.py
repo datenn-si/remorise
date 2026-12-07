@@ -13,13 +13,14 @@ from app.api.chat import router as chat_router
 from app.api.debug import router as debug_router
 from app.api.memory import router as memory_router
 from app.api.settings import router as settings_router
-from app.config import DEFAULT_CHARACTER_ID, Settings
+from app.config import APP_VERSION, Settings
 from app.database.models import CharacterState
 from app.database.session import create_engine, initialize_database
 from app.llm.client import create_llm_client
 from app.services import job_service, settings_service
 from app.services.character_service import (
     load_character_layers,
+    prepare_character_data,
     resolve_character,
     resolve_character_asset_directory,
 )
@@ -47,23 +48,29 @@ def create_app(settings: Settings | None = None, frontend_dist: Path | None = No
                 "with --build) to serve the UI from this process.",
                 default_frontend_dist(),
             )
-        bundled_directory = (
-            Path(__file__).resolve().parents[2] / "characters" / DEFAULT_CHARACTER_ID
-        )
+        bundled_characters = Path(__file__).resolve().parents[2] / "characters"
         logger.info("Backend environment file: %s", app_settings.env_file)
         logger.info("Remorise data directory: %s", data_directory)
-        character, character_directory, character_id = resolve_character(
-            data_directory, bundled_directory, app_settings.remorise_character_id
+        prepare_character_data(data_directory, bundled_characters)
+        character, character_directory, character_id, official = resolve_character(
+            data_directory,
+            bundled_characters,
+            user_character_id=app_settings.remorise_character_id,
+            official_character_id=app_settings.remorise_official_character_id,
         )
         logger.info("Character: %s (%s)", character_id, character_directory)
         if not app_settings.database_url:
             logger.info(
                 "Character database: %s",
-                app_settings.database_path(character_id, app_settings.remorise_profile),
+                app_settings.database_path(
+                    character_id, app_settings.remorise_profile, official=official
+                ),
             )
         layers = load_character_layers(character_directory)
         engine = create_engine(
-            app_settings.effective_database_url(character_id, app_settings.remorise_profile)
+            app_settings.effective_database_url(
+                character_id, app_settings.remorise_profile, official=official
+            )
         )
         session_factory = async_sessionmaker(engine, expire_on_commit=False)
         app.state.engine = engine
@@ -116,7 +123,7 @@ def create_app(settings: Settings | None = None, frontend_dist: Path | None = No
             await app.state.llm_client.close()
             await engine.dispose()
 
-    application = FastAPI(title="Remorise API", version="0.1.0", lifespan=lifespan)
+    application = FastAPI(title="Remorise API", version=APP_VERSION, lifespan=lifespan)
     application.include_router(chat_router)
     application.include_router(character_router)
     application.include_router(memory_router)
