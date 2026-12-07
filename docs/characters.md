@@ -222,12 +222,12 @@ uv run python tools/split_sprite_layers.py <character dir> [--out <dir>]
 
 パラメータはサーバー設定の運用層（DB保存、再起動なしで反映）です：
 
-| 設定キー                  | 既定 | 範囲             | 意味                         |
-| ------------------------- | ---- | ---------------- | ---------------------------- |
-| `sprite_motion_enabled`   | true |                  | モーションの有効/無効        |
-| `sprite_motion_amplitude` | 1.0  | 0〜2             | 呼吸・上半身の横ずれの大きさ |
-| `sprite_motion_speed`     | 1.0  | 0より大きく3まで | 速さ                         |
-| `sprite_motion_overscan`  | 1.06 | 1〜1.5           | 端の離れ防止の拡大率         |
+| 設定キー                  | 既定 | 範囲         | 意味                         |
+| ------------------------- | ---- | ------------ | ---------------------------- |
+| `sprite_motion_enabled`   | true |              | モーションの有効/無効        |
+| `sprite_motion_amplitude` | 1.0  | 0〜2         | 呼吸・上半身の横ずれの大きさ |
+| `sprite_motion_speed`     | 1.0  | 0.1以上3まで | 速さ                         |
+| `sprite_motion_overscan`  | 1.06 | 1〜1.5       | 端の離れ防止の拡大率         |
 
 通常の設定画面と立ち絵デバッグ（`/sprites`）の両方から変更でき、デバッグ側ではプレビューへ即時反映されます。
 

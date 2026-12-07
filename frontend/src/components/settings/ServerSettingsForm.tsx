@@ -13,6 +13,7 @@ type FieldDef = {
   label: string;
   kind: 'number' | 'checkbox';
   step?: string;
+  min?: string;
   optional?: boolean;
 };
 
@@ -200,9 +201,10 @@ const GROUPS: { title: string; fields: FieldDef[]; gateKey?: OperationalField }[
       },
       {
         key: 'sprite_motion_speed',
-        label: '速さ（0より大きく3まで）',
+        label: '速さ（0.1以上3まで）',
         kind: 'number',
         step: '0.05',
+        min: '0.1',
       },
       {
         key: 'sprite_motion_overscan',
@@ -455,6 +457,7 @@ export function ServerSettingsForm() {
                     id={`server-settings-${field.key}`}
                     type="number"
                     step={field.step}
+                    min={field.min}
                     className={`${fieldClass} ${inactive ? 'saturate-0 opacity-60' : ''}`}
                     value={draft[field.key] ?? ''}
                     placeholder={

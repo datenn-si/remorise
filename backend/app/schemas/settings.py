@@ -112,5 +112,5 @@ class OperationalSettingsUpdate(BaseModel):
     memory_similarity_threshold: float | None = Field(default=None, gt=0.0, le=1.0)
     sprite_motion_enabled: bool | None = None
     sprite_motion_amplitude: float | None = Field(default=None, ge=0.0, le=2.0)
-    sprite_motion_speed: float | None = Field(default=None, gt=0.0, le=3.0)
+    sprite_motion_speed: float | None = Field(default=None, ge=0.1, le=3.0)
     sprite_motion_overscan: float | None = Field(default=None, ge=1.0, le=1.5)

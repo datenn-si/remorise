@@ -106,6 +106,16 @@ def apply_effective(settings: Settings, effective: Settings) -> None:
         setattr(settings, field, getattr(effective, field))
 
 
+def _clamp_sprite_motion_speed(overrides: Mapping[str, Any]) -> dict[str, Any] | None:
+    speed = overrides.get("sprite_motion_speed")
+    if isinstance(speed, bool) or not isinstance(speed, (int, float)):
+        return None
+    clamped = max(0.1, min(3.0, float(speed)))
+    if clamped == speed:
+        return None
+    return {**overrides, "sprite_motion_speed": clamped}
+
+
 async def refresh_from_database(app: Any) -> None:
     """Startup: apply stored overrides onto ``app.state.settings``.
 
@@ -113,6 +123,11 @@ async def refresh_from_database(app: Any) -> None:
     validate against the base settings (for example a ``.env`` edit
     made a stored ratio pair inconsistent), keep the base values and
     log instead of failing startup over a settings row.
+
+    A stored sprite_motion_speed outside the current range is the one
+    exception: the floor rose after such values could be saved, so the
+    value is clamped into range and written back instead of discarding
+    every override over a single stale row.
     """
     async with app.state.session_factory() as session:
         overrides = await load_overrides(session)
@@ -121,8 +136,26 @@ async def refresh_from_database(app: Any) -> None:
     try:
         effective = build_effective(app.state.base_settings, overrides)
     except ValidationError:
-        logger.exception("Stored settings overrides no longer validate; ignoring them")
-        return
+        clamped = _clamp_sprite_motion_speed(overrides)
+        if clamped is None:
+            logger.exception("Stored settings overrides no longer validate; ignoring them")
+            return
+        try:
+            effective = build_effective(app.state.base_settings, clamped)
+        except ValidationError:
+            logger.exception("Stored settings overrides no longer validate; ignoring them")
+            return
+        async with app.state.session_factory() as session:
+            row = await session.get(AppSetting, "sprite_motion_speed")
+            if row is not None:
+                row.value = clamped["sprite_motion_speed"]
+                row.updated_at = utc_now()
+                await session.commit()
+        logger.warning(
+            "Stored sprite_motion_speed %r is outside the current range; clamped to %s",
+            overrides["sprite_motion_speed"],
+            clamped["sprite_motion_speed"],
+        )
     apply_effective(app.state.settings, effective)
 
 

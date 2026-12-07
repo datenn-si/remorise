@@ -4,8 +4,10 @@ from typing import Any
 
 import httpx
 import pytest
+from sqlalchemy import select
 
 from app.config import Settings
+from app.database.models import AppSetting
 from app.main import create_app
 
 
@@ -67,6 +69,51 @@ async def test_sprite_motion_settings_are_operational(tmp_path: Path) -> None:
             rejected = await client.patch("/api/settings", json={"sprite_motion_speed": 99})
             assert rejected.status_code == 422
             assert app.state.settings.sprite_motion_speed == 1.0
+
+
+@pytest.mark.asyncio
+async def test_sprite_motion_speed_accepts_0_1_through_3(tmp_path: Path) -> None:
+    app = make_app(tmp_path)
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            below = await client.patch("/api/settings", json={"sprite_motion_speed": 0.05})
+            assert below.status_code == 422
+            assert app.state.settings.sprite_motion_speed == 1.0
+
+            low = await client.patch("/api/settings", json={"sprite_motion_speed": 0.1})
+            assert low.status_code == 200
+            assert low.json()["sprite_motion_speed"] == 0.1
+            assert app.state.settings.sprite_motion_speed == 0.1
+
+            high = await client.patch("/api/settings", json={"sprite_motion_speed": 3})
+            assert high.status_code == 200
+            assert high.json()["sprite_motion_speed"] == 3.0
+            assert app.state.settings.sprite_motion_speed == 3.0
+
+
+@pytest.mark.asyncio
+async def test_stored_sprite_motion_speed_below_the_floor_is_clamped_on_startup(
+    tmp_path: Path,
+) -> None:
+    first = make_app(tmp_path)
+    async with first.router.lifespan_context(first):
+        async with first.state.session_factory() as session:
+            session.add(AppSetting(key="sprite_motion_amplitude", value=1.5))
+            session.add(AppSetting(key="sprite_motion_speed", value=0.05))
+            await session.commit()
+
+    second = make_app(tmp_path)
+    async with second.router.lifespan_context(second):
+        assert second.state.settings.sprite_motion_speed == 0.1
+        assert second.state.settings.sprite_motion_amplitude == 1.5
+        async with second.state.session_factory() as session:
+            row = await session.get(AppSetting, "sprite_motion_speed")
+            assert row is not None
+            assert row.value == 0.1
+            keys = (await session.scalars(select(AppSetting.key))).all()
+            assert "sprite_motion_amplitude" in keys
 
 
 @pytest.mark.asyncio
