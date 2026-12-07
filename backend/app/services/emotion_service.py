@@ -211,15 +211,13 @@ async def recent_state_history(session: AsyncSession, limit: int = 3) -> list[St
 
 
 def state_history_lines(rows: Sequence[StateHistory]) -> list[str]:
+    # Reasons stay out of the lines fed back to stages A and B: a reason is
+    # the model's own prose, and a stale claim in an old one (such as a
+    # wrong affinity ceiling) anchors later judgments on the same claim.
     lines = []
     for row in rows:
         delta = row.affinity_after - row.affinity_before
-        lines.append(
-            f"- 感情 {row.emotion_before}→{row.emotion_after}"
-            f" / 好感度 {delta:+d}（理由: {row.reason}）"
-            if row.reason
-            else f"- 感情 {row.emotion_before}→{row.emotion_after} / 好感度 {delta:+d}"
-        )
+        lines.append(f"- 感情 {row.emotion_before}→{row.emotion_after} / 好感度 {delta:+d}")
     return lines
 
 

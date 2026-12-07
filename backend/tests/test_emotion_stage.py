@@ -7,9 +7,13 @@ import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.config import Settings
-from app.database.models import CharacterState, Memory
+from app.database.models import CharacterState, Memory, StateHistory
 from app.database.session import create_engine, initialize_database
-from app.services.emotion_service import _EMOTION_SYSTEM_PROMPT, analyze_emotion
+from app.services.emotion_service import (
+    _EMOTION_SYSTEM_PROMPT,
+    analyze_emotion,
+    state_history_lines,
+)
 from app.services.memory_store import DeliveredMemory
 
 NOW = datetime(2026, 11, 12, 12, 0, tzinfo=UTC)
@@ -147,6 +151,29 @@ async def test_emotion_failure_returns_none(tmp_path: Path) -> None:
 
 def test_emotion_prompt_requires_japanese_mood_and_reason() -> None:
     assert "mood と reason は日本語で書いてください" in _EMOTION_SYSTEM_PROMPT
+
+
+def test_state_history_lines_omit_reasons() -> None:
+    rows = [
+        StateHistory(
+            emotion_before="neutral",
+            emotion_after="happy",
+            affinity_before=100,
+            affinity_after=100,
+            reason="好感度が上限に達しているため",
+        ),
+        StateHistory(
+            emotion_before="happy",
+            emotion_after="happy",
+            affinity_before=100,
+            affinity_after=102,
+            reason="",
+        ),
+    ]
+    assert state_history_lines(rows) == [
+        "- 感情 neutral→happy / 好感度 +0",
+        "- 感情 happy→happy / 好感度 +2",
+    ]
 
 
 def test_emotion_prompt_treats_abuse_as_an_anger_trigger() -> None:
