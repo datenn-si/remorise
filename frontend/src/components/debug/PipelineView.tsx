@@ -52,8 +52,7 @@ function JobItem({ job }: { job: DebugJob }) {
       </p>
       <p className="mt-1 text-xs text-muted">
         対象メッセージ #{job.start_message_id} – #{job.end_message_id} ・ 試行 {job.attempts} 回 ・
-        登録 {formatDateTime(job.created_at)}{' '}
-        ・ 更新 {formatDateTime(job.updated_at)}
+        登録 {formatDateTime(job.created_at)} ・ 更新 {formatDateTime(job.updated_at)}
       </p>
       {job.error ? <p className="mt-1 text-xs text-danger">{job.error}</p> : null}
     </li>
