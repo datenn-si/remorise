@@ -59,7 +59,7 @@ Remorise は現実の会話を模しています。
 - バックエンドは非同期で保ちます（FastAPI、SQLAlchemy Async / aiosqlite、`AsyncOpenAI`）。
 - 初期デプロイは、SQLite 上の1キャラクター、1つの永続会話です。
 - スキーマは起動時に現在のモデル定義から作成され（`create_all`）、その後マイグレーションが走ります（`app/database/migrations.py`）。
-  スキーマ版数は `schema_version` テーブルで管理し、現在の版数は 2 です。
+  スキーマ版数は `schema_version` テーブルで管理し、現在の版数は 3 です。
   刻印のない DB は、いまのモデル定義から作られたものとして現在の版数で刻印されます。
 
   既存データを書き換えるスキーマ変更は、同じ変更でマイグレーションステップ（`MIGRATIONS`）を追加し、`SCHEMA_VERSION` を上げること。
@@ -226,7 +226,7 @@ Remorise は現実の会話を模しています。
 ### 後処理ジョブキュー
 
 - 要約が唯一のバックグラウンドジョブです。
-  `post_jobs` の行で、種別は `summary`（メッセージ範囲、`conversation_epoch`、状態 `pending` / `running` / `done` / `failed`、試行回数、エラー）。
+  `post_jobs` の行で、種別は `summary`（メッセージ範囲、状態 `pending` / `running` / `done` / `failed`、試行回数、エラー）。
   単一の FIFO ワーカーが実行します。
 
   起動時の回復スキャンは、中断されたジョブを再キューし、`failed` ジョブを `JOB_MAX_ATTEMPTS` まで再試行します。
@@ -234,11 +234,7 @@ Remorise は現実の会話を模しています。
   事実は段階 A 経由でリアルタイムに長期記憶へ届きます。
 
 - ジョブは冪等です。
-  同じエポック内で、同じ種別と同じ範囲は最大で1回だけキューに入ります。
-- `conversation_epoch`（単一行の `conversation_meta` 内）は、ジョブがキューに入れられた会話の世代を識別します。
-  メッセージ ID はエポックをまたいで信頼しません。
-  SQLite は purge の後に ID を再利用し得るためです。
-  古いエポックのジョブは破棄されます（`stale_epoch`）。
+  同じ種別と同じ範囲は最大で1回だけキューに入ります。
 - ワーカーは、最新ターンの使用量（`prompt_tokens` と `completion_tokens` の合計）が文脈サイズの `CONTEXT_SUMMARY_RATIO` 以上のとき、要約をキューに入れます。
   使用量が無いときだけ、未要約の文脈を数える判定に戻します。
   要約範囲は `CONTEXT_TARGET_RATIO` を予算にし、保護する直近（`SUMMARY_PROTECTED_MESSAGES`）を残して古い側を決めます。

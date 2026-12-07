@@ -158,7 +158,6 @@ describe('MessageList', () => {
         kind: 'summary' as const,
         start_message_id: 1,
         end_message_id: 2,
-        conversation_epoch: 1,
         status: 'done',
         attempts: 1,
         error: null,

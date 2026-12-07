@@ -120,9 +120,8 @@ async def list_jobs(
     """Recent post-processing jobs, newest first (read-only).
 
     Shows the queue state (``pending`` / ``running`` / ``done`` /
-    ``failed``), the message range and conversation epoch each job
-    covers, its attempts, and its last error. The only job kind is
-    ``summary``.
+    ``failed``), the message range each job covers, its attempts, and
+    its last error. The only job kind is ``summary``.
     """
     return list(
         (await session.scalars(select(PostJob).order_by(PostJob.id.desc()).limit(limit))).all()

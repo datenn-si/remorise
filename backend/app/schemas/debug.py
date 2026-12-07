@@ -48,7 +48,6 @@ class DebugJobResponse(BaseModel):
     kind: str
     start_message_id: int
     end_message_id: int
-    conversation_epoch: int
     status: str
     attempts: int
     error: str | None
@@ -58,7 +57,6 @@ class DebugJobResponse(BaseModel):
 
 
 class DebugPipelineResponse(BaseModel):
-    epoch: int
     summarized_until_message_id: int | None
     unsummarized_messages: int
     pending_jobs: int

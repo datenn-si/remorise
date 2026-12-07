@@ -223,27 +223,11 @@ class CharacterState(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
-class ConversationMeta(Base):
-    """Single-row bookkeeping for the post-processing job queue.
-
-    ``epoch`` identifies the conversation generation a job was enqueued
-    under, so jobs can tell message ids from an older generation apart
-    from reused ones.
-    """
-
-    __tablename__ = "conversation_meta"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
-    epoch: Mapped[int] = mapped_column(Integer, default=1)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
-
-
 class PostJob(Base):
     __tablename__ = "post_jobs"
     __table_args__ = (
         UniqueConstraint(
             "kind",
-            "conversation_epoch",
             "start_message_id",
             "end_message_id",
             name="uq_post_jobs_range",
@@ -254,7 +238,6 @@ class PostJob(Base):
     kind: Mapped[str] = mapped_column(String(30), index=True)
     start_message_id: Mapped[int] = mapped_column(Integer)
     end_message_id: Mapped[int] = mapped_column(Integer)
-    conversation_epoch: Mapped[int] = mapped_column(Integer, index=True)
     status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)

@@ -713,8 +713,8 @@ function PipelineItemRow({ item }: { item: PipelineItem }) {
         <span className="text-ink">
           {jobKindLabel(job.kind)}ジョブ #{job.id} を登録
         </span>{' '}
-        （対象メッセージ #{job.start_message_id} – #{job.end_message_id} ・ 世代{' '}
-        {job.conversation_epoch} ・ {formatDateTime(job.created_at)}）
+        （対象メッセージ #{job.start_message_id} – #{job.end_message_id} ・{' '}
+        {formatDateTime(job.created_at)}）
       </p>
     );
   }

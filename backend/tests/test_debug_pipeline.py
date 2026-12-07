@@ -24,9 +24,7 @@ async def seed_database(tmp_path: Path, name: str = "debug.db") -> None:
         ]
         session.add_all(rows)
         await session.commit()
-        await job_service.enqueue_job(
-            session, job_service.JOB_SUMMARY, rows[0].id, rows[1].id, epoch=1
-        )
+        await job_service.enqueue_job(session, job_service.JOB_SUMMARY, rows[0].id, rows[1].id)
     await engine.dispose()
 
 
@@ -45,7 +43,6 @@ async def test_debug_pipeline_reports_the_summary_only_shape(tmp_path: Path) -> 
             response = await client.get("/api/debug/pipeline")
             assert response.status_code == 200
             assert response.json() == {
-                "epoch": 1,
                 "summarized_until_message_id": None,
                 "unsummarized_messages": 3,
                 "pending_jobs": 1,

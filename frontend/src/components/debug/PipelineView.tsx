@@ -20,8 +20,6 @@ export function PipelineView({ status, jobs }: { status: PipelineStatus; jobs: D
           <dd className="text-ink">{status.pending_jobs} 件</dd>
           <dt className="text-muted">実行中のジョブ</dt>
           <dd className="text-ink">{status.running_jobs} 件</dd>
-          <dt className="text-muted">会話の世代</dt>
-          <dd className="text-ink">{status.epoch}</dd>
         </dl>
         <p className="mt-2 text-xs text-muted">
           ここに表示されるバックグラウンドジョブは要約だけです。
@@ -53,8 +51,8 @@ function JobItem({ job }: { job: DebugJob }) {
         <span className="ml-2">{jobStatusLabel(job.status)}</span>
       </p>
       <p className="mt-1 text-xs text-muted">
-        対象メッセージ #{job.start_message_id} – #{job.end_message_id} ・ 世代{' '}
-        {job.conversation_epoch} ・ 試行 {job.attempts} 回 ・ 登録 {formatDateTime(job.created_at)}{' '}
+        対象メッセージ #{job.start_message_id} – #{job.end_message_id} ・ 試行 {job.attempts} 回 ・
+        登録 {formatDateTime(job.created_at)}{' '}
         ・ 更新 {formatDateTime(job.updated_at)}
       </p>
       {job.error ? <p className="mt-1 text-xs text-danger">{job.error}</p> : null}

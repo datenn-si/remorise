@@ -92,9 +92,7 @@ async def test_execute_summary_job_creates_the_summary(tmp_path: Path) -> None:
     ids = await add_messages(factory, 4)
     settings = Settings()
     async with factory() as session:
-        job = await job_service.enqueue_job(
-            session, job_service.JOB_SUMMARY, ids[0], ids[-1], epoch=1
-        )
+        job = await job_service.enqueue_job(session, job_service.JOB_SUMMARY, ids[0], ids[-1])
         job_id = job.id
     done = await job_service.execute_job(factory, FakeClient(), settings, job_id)
     assert done is True
@@ -114,7 +112,7 @@ async def test_execute_unknown_job_kind_fails_the_job(tmp_path: Path) -> None:
     engine, factory = await make_factory(tmp_path)
     ids = await add_messages(factory, 2)
     async with factory() as session:
-        job = await job_service.enqueue_job(session, "memory_extract", ids[0], ids[-1], epoch=1)
+        job = await job_service.enqueue_job(session, "memory_extract", ids[0], ids[-1])
         job_id = job.id
     done = await job_service.execute_job(factory, FakeClient(), Settings(), job_id)
     assert done is False
@@ -126,43 +124,17 @@ async def test_execute_unknown_job_kind_fails_the_job(tmp_path: Path) -> None:
 
 
 @pytest.mark.asyncio
-async def test_stale_epoch_job_is_skipped_as_done(tmp_path: Path) -> None:
-    engine, factory = await make_factory(tmp_path)
-    ids = await add_messages(factory, 2)
-    async with factory() as session:
-        meta = await job_service.get_meta(session)
-        job = await job_service.enqueue_job(
-            session, job_service.JOB_SUMMARY, ids[0], ids[-1], epoch=meta.epoch + 5
-        )
-        job_id = job.id
-    done = await job_service.execute_job(factory, FakeClient(), Settings(), job_id)
-    assert done is True
-    async with factory() as session:
-        job = await session.get(PostJob, job_id)
-        assert job.status == "done"
-        assert job.error == "stale_epoch"
-        assert (await session.scalars(select(Summary))).all() == []
-    await engine.dispose()
-
-
-@pytest.mark.asyncio
 async def test_recovery_requeues_running_and_retryable_failed(tmp_path: Path) -> None:
     engine, factory = await make_factory(tmp_path)
     ids = await add_messages(factory, 2)
     settings = Settings(job_max_attempts=3)
     async with factory() as session:
-        running = await job_service.enqueue_job(
-            session, job_service.JOB_SUMMARY, ids[0], ids[0], epoch=1
-        )
+        running = await job_service.enqueue_job(session, job_service.JOB_SUMMARY, ids[0], ids[0])
         running.status = "running"
-        failed = await job_service.enqueue_job(
-            session, job_service.JOB_SUMMARY, ids[1], ids[1], epoch=1
-        )
+        failed = await job_service.enqueue_job(session, job_service.JOB_SUMMARY, ids[1], ids[1])
         failed.status = "failed"
         failed.attempts = 1
-        exhausted = await job_service.enqueue_job(
-            session, job_service.JOB_SUMMARY, ids[0], ids[1], epoch=1
-        )
+        exhausted = await job_service.enqueue_job(session, job_service.JOB_SUMMARY, ids[0], ids[1])
         exhausted.status = "failed"
         exhausted.attempts = 3
         await session.commit()
@@ -180,8 +152,8 @@ async def test_drain_executes_pending_jobs_fifo(tmp_path: Path) -> None:
     ids = await add_messages(factory, 4)
     settings = Settings()
     async with factory() as session:
-        await job_service.enqueue_job(session, job_service.JOB_SUMMARY, ids[0], ids[1], epoch=1)
-        await job_service.enqueue_job(session, job_service.JOB_SUMMARY, ids[2], ids[3], epoch=1)
+        await job_service.enqueue_job(session, job_service.JOB_SUMMARY, ids[0], ids[1])
+        await job_service.enqueue_job(session, job_service.JOB_SUMMARY, ids[2], ids[3])
     executed = await job_service.drain_pending_jobs(factory, FakeClient(), settings, asyncio.Lock())
     assert executed == 2
     async with factory() as session:
@@ -195,10 +167,9 @@ async def test_pipeline_status_shape(tmp_path: Path) -> None:
     engine, factory = await make_factory(tmp_path)
     ids = await add_messages(factory, 3)
     async with factory() as session:
-        await job_service.enqueue_job(session, job_service.JOB_SUMMARY, ids[0], ids[1], epoch=1)
+        await job_service.enqueue_job(session, job_service.JOB_SUMMARY, ids[0], ids[1])
         status = await job_service.pipeline_status(session)
         assert status == {
-            "epoch": 1,
             "summarized_until_message_id": None,
             "unsummarized_messages": 3,
             "pending_jobs": 1,

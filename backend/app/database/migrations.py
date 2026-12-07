@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 # database was just built by create_all from these definitions, so it
 # is stamped at SCHEMA_VERSION without running steps. A database
 # stamped by an older build runs the steps from that version.
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 Migration = Callable[[AsyncConnection], Awaitable[None]]
 
@@ -37,7 +37,53 @@ async def _migrate_v1_to_v2(connection: AsyncConnection) -> None:
     )
 
 
-MIGRATIONS: dict[int, Migration] = {1: _migrate_v1_to_v2}
+async def _migrate_v2_to_v3(connection: AsyncConnection) -> None:
+    """Drop conversation generation bookkeeping.
+
+    ``conversation_epoch`` is part of the unique constraint, so SQLite
+    has to rebuild the table to drop the column. ``create_all`` runs
+    before this step and already builds the table without the column,
+    so a database stamped below v3 can meet the new shape.
+    """
+    columns = {row[1] for row in await connection.execute(text("PRAGMA table_info(post_jobs)"))}
+    if "conversation_epoch" in columns:
+        await connection.execute(
+            text(
+                "CREATE TABLE post_jobs_new ("
+                "id INTEGER NOT NULL, "
+                "kind VARCHAR(30) NOT NULL, "
+                "start_message_id INTEGER NOT NULL, "
+                "end_message_id INTEGER NOT NULL, "
+                "status VARCHAR(20) NOT NULL, "
+                "attempts INTEGER NOT NULL, "
+                "error TEXT, "
+                "result JSON, "
+                "created_at DATETIME NOT NULL, "
+                "updated_at DATETIME NOT NULL, "
+                "PRIMARY KEY (id), "
+                "CONSTRAINT uq_post_jobs_range UNIQUE "
+                "(kind, start_message_id, end_message_id))"
+            )
+        )
+        await connection.execute(
+            text(
+                "INSERT INTO post_jobs_new ("
+                "id, kind, start_message_id, end_message_id, status, attempts, "
+                "error, result, created_at, updated_at"
+                ") SELECT "
+                "id, kind, start_message_id, end_message_id, status, attempts, "
+                "error, result, created_at, updated_at "
+                "FROM post_jobs"
+            )
+        )
+        await connection.execute(text("DROP TABLE post_jobs"))
+        await connection.execute(text("ALTER TABLE post_jobs_new RENAME TO post_jobs"))
+        await connection.execute(text("CREATE INDEX ix_post_jobs_kind ON post_jobs (kind)"))
+        await connection.execute(text("CREATE INDEX ix_post_jobs_status ON post_jobs (status)"))
+    await connection.execute(text("DROP TABLE IF EXISTS conversation_meta"))
+
+
+MIGRATIONS: dict[int, Migration] = {1: _migrate_v1_to_v2, 2: _migrate_v2_to_v3}
 
 
 async def _read_version(connection: AsyncConnection) -> int | None:

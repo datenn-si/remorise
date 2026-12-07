@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings
-from app.database.models import ConversationMeta, Message, PostJob, Summary, utc_now
+from app.database.models import Message, PostJob, Summary, utc_now
 from app.schemas.character import CharacterConfig
 from app.services import (
     context_budget,
@@ -26,28 +26,16 @@ logger = logging.getLogger(__name__)
 JOB_SUMMARY = "summary"
 
 
-async def get_meta(session: AsyncSession) -> ConversationMeta:
-    meta = await session.get(ConversationMeta, 1)
-    if meta is None:
-        meta = ConversationMeta(id=1)
-        session.add(meta)
-        await session.commit()
-        await session.refresh(meta)
-    return meta
-
-
 async def enqueue_job(
     session: AsyncSession,
     kind: str,
     start_message_id: int,
     end_message_id: int,
-    epoch: int,
 ) -> PostJob:
-    """Register a post-processing job, deduplicated by (kind, epoch, range)."""
+    """Register a post-processing job, deduplicated by (kind, range)."""
     existing = await session.scalar(
         select(PostJob).where(
             PostJob.kind == kind,
-            PostJob.conversation_epoch == epoch,
             PostJob.start_message_id == start_message_id,
             PostJob.end_message_id == end_message_id,
         )
@@ -58,7 +46,6 @@ async def enqueue_job(
         kind=kind,
         start_message_id=start_message_id,
         end_message_id=end_message_id,
-        conversation_epoch=epoch,
         status="pending",
     )
     session.add(job)
@@ -69,7 +56,6 @@ async def enqueue_job(
         existing = await session.scalar(
             select(PostJob).where(
                 PostJob.kind == kind,
-                PostJob.conversation_epoch == epoch,
                 PostJob.start_message_id == start_message_id,
                 PostJob.end_message_id == end_message_id,
             )
@@ -181,12 +167,10 @@ async def maybe_enqueue_summary(
     if end_id is None:
         await session.commit()
         return None
-    meta = await get_meta(session)
-    return await enqueue_job(session, JOB_SUMMARY, older[0].id, end_id, meta.epoch)
+    return await enqueue_job(session, JOB_SUMMARY, older[0].id, end_id)
 
 
 async def pipeline_status(session: AsyncSession) -> dict[str, Any]:
-    meta = await get_meta(session)
     summary = await session.scalar(
         select(Summary)
         .where(Summary.active.is_(True), Summary.archived_at.is_(None))
@@ -206,7 +190,6 @@ async def pipeline_status(session: AsyncSession) -> dict[str, Any]:
         select(func.count(PostJob.id)).where(PostJob.status == "running")
     )
     return {
-        "epoch": meta.epoch,
         "summarized_until_message_id": covered_until,
         "unsummarized_messages": int(unsummarized or 0),
         "pending_jobs": int(pending or 0),
@@ -238,21 +221,11 @@ async def execute_job(
 ) -> bool:
     """Execute one job. Callers must hold the shared inference lock.
 
-    Returns True when the job completed (including stale-epoch skips).
+    Returns True when the job completed.
     """
     async with session_factory() as session:
         job = await session.get(PostJob, job_id)
         if job is None or job.status == "done":
-            return True
-        meta = await get_meta(session)
-        if job.conversation_epoch != meta.epoch:
-            # State-affecting work enqueued under an older conversation
-            # generation must not apply to a conversation whose message
-            # ids may overlap.
-            job.status = "done"
-            job.error = "stale_epoch"
-            job.updated_at = utc_now()
-            await session.commit()
             return True
         job.status = "running"
         job.attempts += 1
