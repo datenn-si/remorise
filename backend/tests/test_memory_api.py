@@ -22,7 +22,15 @@ async def seed(tmp_path: Path, name: str, rows: list[Memory]) -> None:
 
 
 def app_for(tmp_path: Path, name: str):
-    return create_app(Settings(database_url=f"sqlite+aiosqlite:///{tmp_path / name}"))
+    # Seeded stamps are months old. The worker's decay pass would forget
+    # every active row between requests, so these list and search tests
+    # leave decay off.
+    return create_app(
+        Settings(
+            database_url=f"sqlite+aiosqlite:///{tmp_path / name}",
+            memory_decay_enabled=False,
+        )
+    )
 
 
 @pytest.mark.asyncio
