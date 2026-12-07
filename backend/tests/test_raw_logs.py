@@ -234,7 +234,6 @@ async def test_purge_keeps_expired_rows_until_their_job_completes(
             kind="summary",
             start_message_id=user.id,
             end_message_id=user.id,
-            conversation_epoch=1,
             status="running",
         )
         session.add(job)

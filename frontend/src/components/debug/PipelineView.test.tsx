@@ -4,7 +4,6 @@ import { PipelineView } from './PipelineView';
 import type { DebugJob, PipelineStatus } from '../../types/debug';
 
 const status: PipelineStatus = {
-  epoch: 2,
   summarized_until_message_id: 12,
   unsummarized_messages: 6,
   pending_jobs: 1,
@@ -17,7 +16,6 @@ const jobs: DebugJob[] = [
     kind: 'summary',
     start_message_id: 13,
     end_message_id: 18,
-    conversation_epoch: 2,
     status: 'pending',
     attempts: 0,
     error: null,
@@ -30,7 +28,6 @@ const jobs: DebugJob[] = [
     kind: 'summary',
     start_message_id: 1,
     end_message_id: 9,
-    conversation_epoch: 1,
     status: 'failed',
     attempts: 3,
     error: 'llm_error',

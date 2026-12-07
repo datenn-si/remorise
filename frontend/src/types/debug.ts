@@ -9,7 +9,6 @@ export type DebugJob = {
   kind: 'summary';
   start_message_id: number;
   end_message_id: number;
-  conversation_epoch: number;
   status: string;
   attempts: number;
   error: string | null;
@@ -30,7 +29,6 @@ export type DebugSummary = {
 };
 
 export type PipelineStatus = {
-  epoch: number;
   summarized_until_message_id: number | null;
   unsummarized_messages: number;
   pending_jobs: number;

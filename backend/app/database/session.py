@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from app.database.migrations import apply_migrations
-from app.database.models import Base, Conversation, ConversationMeta
+from app.database.models import Base, Conversation
 
 
 def create_engine(database_url: str) -> AsyncEngine:
@@ -121,9 +121,6 @@ async def initialize_database(
     async with session_factory() as session:
         if await session.get(Conversation, 1) is None:
             session.add(Conversation(id=1))
-            await session.commit()
-        if await session.get(ConversationMeta, 1) is None:
-            session.add(ConversationMeta(id=1))
             await session.commit()
 
 
