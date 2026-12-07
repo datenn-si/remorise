@@ -67,7 +67,7 @@ def exposure_warning(host: str) -> str | None:
             (
                 "Prefer binding this machine's Tailscale address so only your "
                 "tailnet can reach the server, or restrict this port with the "
-                "Windows Firewall. See README.md, '本番運用'."
+                "Windows Firewall. See README.md, '他の端末から開く場合（任意）'."
             ),
         ]
     )
