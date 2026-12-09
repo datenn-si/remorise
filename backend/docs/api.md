@@ -362,9 +362,16 @@ API キーの値自体は返されず、データベース URL は公開され�
 チャット UI の情報ビューはこれを読み取り専用で表示します。
 編集する API はありません）。
 
-バックエンドは起動時に選ばれたキャラクター ID（起動引数 `--character`、環境変数 `REMORISE_CHARACTER_ID`、既定は `remora`）の `REMORISE_DATA_DIR/characters/<id>/character.json` を読みます。
+バックエンドは起動時に選ばれたキャラクターの `character.json` を読みます。
 
-そのキャラクターが無い場合はエラーをログに出して `remora` にフォールバックし、`remora` のデータフォルダも無ければ同梱の `characters/remora/character.json` を使います。
+ユーザーキャラクター（起動引数 `--character`、環境変数 `REMORISE_CHARACTER_ID`）は `REMORISE_DATA_DIR/characters/<id>/character.json` だけを読みます。
+
+公式キャラクター（起動引数 `--official-character`、環境変数 `REMORISE_OFFICIAL_CHARACTER_ID`）は同梱の `characters/<id>/character.json` だけを読みます。
+
+両方を指定すると起動時エラーになります。
+どちらの指定も無ければ公式の `remora` です。
+
+指定したキャラクターが解決できない場合はエラーをログに出して、同梱の `characters/remora/character.json` にフォールバックします。
 
 ### `GET /api/character/layers`
 

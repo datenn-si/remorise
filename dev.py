@@ -1,7 +1,8 @@
 """Start the Remorise backend and frontend dev servers together.
 
 Usage:
-    python dev.py [--host ADDRESS] [--character ID] [--profile NAME]
+    python dev.py [--host ADDRESS] [--character ID]
+        [--official-character ID] [--profile NAME]
 """
 
 import argparse
@@ -21,6 +22,7 @@ IS_WINDOWS = sys.platform == "win32"
 DEFAULT_HOST = "127.0.0.1"
 HOST_ENV_VAR = "REMORISE_DEV_HOST"
 CHARACTER_ENV_VAR = "REMORISE_CHARACTER_ID"
+OFFICIAL_CHARACTER_ENV_VAR = "REMORISE_OFFICIAL_CHARACTER_ID"
 PROFILE_ENV_VAR = "REMORISE_PROFILE"
 BACKEND_PORT = 8000
 FRONTEND_PORT = 5173
@@ -47,19 +49,41 @@ def resolve_host(cli_host: str | None, environ: dict | None = None) -> str:
     return DEFAULT_HOST
 
 
-def resolve_character_id(
-    cli_character: str | None, environ: dict | None = None
-) -> str | None:
-    """The command line wins over the environment. None means "no
-    selection made here": the backend then reads the variable (or
-    the .env file) itself and defaults to remora. The id is passed
-    through unvalidated — the backend checks it against the
-    characters folder and falls back with an error log.
-    """
+def _selected_id(cli_value: str | None, env_var: str, environ: dict | None) -> str | None:
     env = os.environ if environ is None else environ
-    for candidate in (cli_character, env.get(CHARACTER_ENV_VAR)):
+    for candidate in (cli_value, env.get(env_var)):
         if candidate and candidate.strip():
             return candidate.strip()
+    return None
+
+
+def resolve_character_id(cli_character: str | None, environ: dict | None = None) -> str | None:
+    """The command line wins over the environment. None means no user
+    character was selected here: the backend then reads the variable
+    (or the .env file) itself. The id is passed through unvalidated.
+    """
+    return _selected_id(cli_character, CHARACTER_ENV_VAR, environ)
+
+
+def resolve_official_character_id(
+    cli_character: str | None, environ: dict | None = None
+) -> str | None:
+    """Same precedence as resolve_character_id, for an official
+    character. None means no official character was selected here.
+    """
+    return _selected_id(cli_character, OFFICIAL_CHARACTER_ENV_VAR, environ)
+
+
+def character_selection_error(
+    character_id: str | None, official_character_id: str | None
+) -> str | None:
+    """Both namespaces at once is a startup error. Neither wins."""
+    if character_id and official_character_id:
+        return (
+            "Cannot select both a user character "
+            f"(--character / {CHARACTER_ENV_VAR}) and an official character "
+            f"(--official-character / {OFFICIAL_CHARACTER_ENV_VAR})."
+        )
     return None
 
 
@@ -166,25 +190,38 @@ def frontend_environment(host: str, base: dict | None = None) -> dict:
 
 
 def backend_environment(
-    character_id: str | None, base: dict | None = None, *, profile: str | None = None
+    character_id: str | None,
+    base: dict | None = None,
+    *,
+    profile: str | None = None,
+    official_character_id: str | None = None,
 ) -> dict:
     env = dict(os.environ if base is None else base)
     if character_id:
         env[CHARACTER_ENV_VAR] = character_id
+    if official_character_id:
+        env[OFFICIAL_CHARACTER_ENV_VAR] = official_character_id
     if profile:
         env[PROFILE_ENV_VAR] = profile
     return env
 
 
 def build_services(
-    host: str, character_id: str | None = None, profile: str | None = None
+    host: str,
+    character_id: str | None = None,
+    profile: str | None = None,
+    official_character_id: str | None = None,
 ) -> list[tuple[str, list[str], Path, dict | None]]:
     return [
         (
             "backend",
             backend_command(host),
             ROOT / "backend",
-            backend_environment(character_id, profile=profile),
+            backend_environment(
+                character_id,
+                profile=profile,
+                official_character_id=official_character_id,
+            ),
         ),
         (
             "frontend",
@@ -240,11 +277,24 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--character",
         default=None,
         help=(
-            "character id to run: the folder name under the data "
+            "user character id to run: the folder name under the data "
             f"directory's characters/ folder (default: the "
-            f"{CHARACTER_ENV_VAR} environment variable, or remora). "
+            f"{CHARACTER_ENV_VAR} environment variable). "
+            "An unavailable id falls back to the official remora with "
+            "an error in the backend log. Cannot be combined with "
+            "--official-character."
+        ),
+    )
+    parser.add_argument(
+        "--official-character",
+        default=None,
+        help=(
+            "official character id to run: the folder name under the "
+            f"bundled characters/ folder (default: the "
+            f"{OFFICIAL_CHARACTER_ENV_VAR} environment variable, or "
+            "remora when neither namespace is selected). "
             "An unavailable id falls back to remora with an error "
-            "in the backend log."
+            "in the backend log. Cannot be combined with --character."
         ),
     )
     parser.add_argument(
@@ -270,6 +320,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Invalid --host value: {error}", file=sys.stderr, flush=True)
         return 2
     character_id = resolve_character_id(args.character)
+    official_character_id = resolve_official_character_id(args.official_character)
+    selection_error = character_selection_error(character_id, official_character_id)
+    if selection_error is not None:
+        print(selection_error, file=sys.stderr, flush=True)
+        return 2
     profile = resolve_profile(args.profile)
 
     warning = exposure_warning(host)
@@ -281,7 +336,9 @@ def main(argv: list[str] | None = None) -> int:
     creationflags = subprocess.CREATE_NO_WINDOW if IS_WINDOWS else 0
     procs: dict[str, subprocess.Popen] = {}
     try:
-        for name, command, cwd, env in build_services(host, character_id, profile):
+        for name, command, cwd, env in build_services(
+            host, character_id, profile, official_character_id
+        ):
             proc = subprocess.Popen(
                 command,
                 cwd=cwd,

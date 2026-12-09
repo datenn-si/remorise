@@ -46,12 +46,19 @@ def default_data_directory() -> Path:
     return documents_directory() / "Remorise"
 
 
-# The character a server runs when nothing selects one, and the one
-# an unavailable selection falls back to. The id is the character's
-# folder name under the data directory's characters/ folder; the
-# repository bundles this one character under characters/ with the
-# same name.
+# The official character a server runs when nothing selects one, and
+# the one an unavailable selection falls back to. Bundled at
+# characters/<id>/; its database lives in the data directory's
+# official_characters/<id>/ folder.
 DEFAULT_CHARACTER_ID = "remora"
+
+# Kept in step with pyproject.toml. The data-directory version file
+# records this. That file's absence is what identifies a v0.1.0 data
+# directory, the only time official-character databases are moved.
+APP_VERSION = "0.1.0"
+DATA_VERSION_FILE_NAME = "version"
+
+_DATABASE_FILE_PATTERN = re.compile(r"remorise(?:\.[A-Za-z0-9]+)?\.db\Z")
 
 _PROFILE_NAME_PATTERN = re.compile(r"[A-Za-z0-9]+")
 
@@ -71,6 +78,15 @@ def database_file_name(profile: str) -> str:
     there — folding keeps one spelling for one profile everywhere.
     """
     return "remorise.db" if not profile else f"remorise.{profile.lower()}.db"
+
+
+def is_character_database_file(name: str) -> bool:
+    """The default database or a profile database, and nothing else.
+
+    Sidecar files (journals, ``-wal``) and definition files must not
+    match: the v0.1.0 move relocates only these names.
+    """
+    return _DATABASE_FILE_PATTERN.fullmatch(name) is not None
 
 
 class Settings(BaseSettings):
@@ -105,7 +121,10 @@ class Settings(BaseSettings):
     llm_presence_penalty: float | None = Field(default=None, ge=-2.0, le=2.0)
     llm_repeat_penalty: float | None = Field(default=None, gt=0.0)
     remorise_data_dir: Path = Field(default_factory=default_data_directory)
-    remorise_character_id: str = DEFAULT_CHARACTER_ID
+    # Empty when that namespace was not selected. The two cannot both
+    # be set; with both empty the server runs the bundled default.
+    remorise_character_id: str = ""
+    remorise_official_character_id: str = ""
     remorise_profile: str = ""
     database_url: str | None = None
     llm_context_size: int = Field(default=16384, gt=0)
@@ -197,27 +216,47 @@ class Settings(BaseSettings):
         self.remorise_profile = self.remorise_profile.lower()
         return self
 
-    def character_directory(self, character_id: str) -> Path:
-        """The character's database lives in this folder too, so the
-        profile, layers and accumulated state of a character move
-        and back up together.
-        """
-        return self.remorise_data_dir / "characters" / character_id
+    @model_validator(mode="after")
+    def validate_character_selection(self) -> "Settings":
+        self.remorise_character_id = self.remorise_character_id.strip()
+        self.remorise_official_character_id = self.remorise_official_character_id.strip()
+        # Neither namespace wins over the other: an explicit choice of
+        # both is a mistake, and a silent preference would hide it.
+        if self.remorise_character_id and self.remorise_official_character_id:
+            raise ValueError(
+                "REMORISE_CHARACTER_ID and REMORISE_OFFICIAL_CHARACTER_ID cannot both be set"
+            )
+        return self
 
-    def database_path(self, character_id: str, profile: str = "") -> Path:
-        """Without a profile this is the character folder's
-        ``remorise.db``; a profile selects the sibling file
-        ``remorise.<profile>.db`` in the same folder, so profiles
-        share the character's assets and differ only in state.
-        """
-        return self.character_directory(character_id) / database_file_name(profile)
+    def character_directory(self, character_id: str, *, official: bool = False) -> Path:
+        """Where this character's database lives.
 
-    def effective_database_url(self, character_id: str, profile: str = "") -> str:
+        Official and user characters may share an id, so their
+        databases are kept in different folders. An official
+        character's definition stays in the bundled folder.
+        """
+        root = "official_characters" if official else "characters"
+        return self.remorise_data_dir / root / character_id
+
+    def database_path(
+        self, character_id: str, profile: str = "", *, official: bool = False
+    ) -> Path:
+        """Without a profile this is the folder's ``remorise.db``; a
+        profile selects the sibling ``remorise.<profile>.db``.
+        Profiles share the character and differ only in state.
+        """
+        return self.character_directory(character_id, official=official) / database_file_name(
+            profile
+        )
+
+    def effective_database_url(
+        self, character_id: str, profile: str = "", *, official: bool = False
+    ) -> str:
         """An explicitly configured ``database_url`` wins as before
         (a profile then has no effect); otherwise the database is
-        the profile's file inside the character's folder in the
-        data directory — never the bundled character folder, so a
-        bundled character's state still lands in the user's data.
+        the profile's file in the data directory — under
+        ``official_characters/`` or ``characters/``, never the
+        bundled character folder.
         """
         if self.database_url:
             return self.database_url
@@ -225,5 +264,5 @@ class Settings(BaseSettings):
 
         return URL.create(
             "sqlite+aiosqlite",
-            database=str(self.database_path(character_id, profile)),
+            database=str(self.database_path(character_id, profile, official=official)),
         ).render_as_string(hide_password=False)

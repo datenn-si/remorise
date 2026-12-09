@@ -185,7 +185,10 @@ Copy-Item .env.example .env
 
 サーバーは1プロセスにつき1キャラクターで動きます。
 
-動かすキャラクターは起動引数 `--character` か環境変数 `REMORISE_CHARACTER_ID` で選び、指定がなければ `remora`（同梱の公式キャラクター）で起動します。
+ユーザーキャラクターは起動引数 `--character` か環境変数 `REMORISE_CHARACTER_ID` で、公式キャラクターは起動引数 `--official-character` か環境変数 `REMORISE_OFFICIAL_CHARACTER_ID` で選びます。
+同じ種類の指定では起動引数が環境変数より優先されます。
+両方を指定すると起動時エラーになります。
+どちらの指定も無ければ `remora`（同梱の公式キャラクター）で起動します。
 
 データベースはキャラクターごとに分かれます。
 
@@ -200,17 +203,18 @@ Copy-Item .env.example .env
 接続先の LLM サーバーを起動したうえで、展開したフォルダの直下で以下のコマンドを実行します。
 
 `[]` で囲まれた部分は任意の引数です。指定しない場合は `[]` ごと削除し、指定する場合は `[]` を除けて指定します。
+`--character` と `--official-character` は、同時には指定できません。
 
 初回は、フロントエンドのビルドも一緒に行う `--build` 付きで起動します。
 
 ```bash
-python prod.py --build [--character <character_id>] [--profile <profile_id>]
+python prod.py --build [--character <character_id>] [--official-character <character_id>] [--profile <profile_id>]
 ```
 
 次回以降は、更新を入れていない限り次のコマンドで起動します。
 
 ```bash
-python prod.py [--character <character_id>] [--profile <profile_id>]
+python prod.py [--character <character_id>] [--official-character <character_id>] [--profile <profile_id>]
 ```
 
 `http://127.0.0.1:8000` で画面と API の両方が同じオリジンで開けます。
