@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 # database was just built by create_all from these definitions, so it
 # is stamped at SCHEMA_VERSION without running steps. A database
 # stamped by an older build runs the steps from that version.
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 Migration = Callable[[AsyncConnection], Awaitable[None]]
 
@@ -83,7 +83,55 @@ async def _migrate_v2_to_v3(connection: AsyncConnection) -> None:
     await connection.execute(text("DROP TABLE IF EXISTS conversation_meta"))
 
 
-MIGRATIONS: dict[int, Migration] = {1: _migrate_v1_to_v2, 2: _migrate_v2_to_v3}
+async def _migrate_v3_to_v4(connection: AsyncConnection) -> None:
+    """Drop the leftover single-conversation table and column.
+
+    ``conversation_id`` is a foreign key, so SQLite has to rebuild
+    ``messages`` to drop the column. ``create_all`` runs before this
+    step and already builds the table without the column, so a
+    database stamped below v4 can meet the new shape.
+    """
+    columns = {row[1] for row in await connection.execute(text("PRAGMA table_info(messages)"))}
+    if "conversation_id" in columns:
+        await connection.execute(
+            text(
+                "CREATE TABLE messages_new ("
+                "id INTEGER NOT NULL, "
+                "role VARCHAR(20) NOT NULL, "
+                "content TEXT NOT NULL, "
+                "token JSON, "
+                "tool_calls JSON, "
+                "tool_call_id VARCHAR(255), "
+                "metadata JSON, "
+                "archived_at DATETIME, "
+                "created_at DATETIME NOT NULL, "
+                "PRIMARY KEY (id))"
+            )
+        )
+        await connection.execute(
+            text(
+                "INSERT INTO messages_new ("
+                "id, role, content, token, tool_calls, tool_call_id, "
+                "metadata, archived_at, created_at"
+                ") SELECT "
+                "id, role, content, token, tool_calls, tool_call_id, "
+                "metadata, archived_at, created_at "
+                "FROM messages"
+            )
+        )
+        await connection.execute(text("DROP TABLE messages"))
+        await connection.execute(text("ALTER TABLE messages_new RENAME TO messages"))
+        await connection.execute(
+            text("CREATE INDEX ix_messages_archived_at ON messages (archived_at)")
+        )
+    await connection.execute(text("DROP TABLE IF EXISTS conversations"))
+
+
+MIGRATIONS: dict[int, Migration] = {
+    1: _migrate_v1_to_v2,
+    2: _migrate_v2_to_v3,
+    3: _migrate_v3_to_v4,
+}
 
 
 async def _read_version(connection: AsyncConnection) -> int | None:

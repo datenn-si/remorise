@@ -208,7 +208,6 @@ async def test_archive_retention_change_drives_purge_behavior(tmp_path: Path) ->
     async for client in client_for(app):
         async with app.state.session_factory() as session:
             old = Message(
-                conversation_id=1,
                 role="user",
                 content="old",
                 archived_at=utc_now() - timedelta(days=40),
