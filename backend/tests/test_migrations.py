@@ -39,12 +39,15 @@ async def test_unstamped_database_is_stamped_without_losing_data(tmp_path) -> No
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
         await connection.execute(
-            text("INSERT INTO conversations (id, created_at) VALUES (1, '2026-01-01 00:00:00')")
+            text(
+                "INSERT INTO messages (role, content, created_at) "
+                "VALUES ('user', 'kept', '2026-01-01 00:00:00')"
+            )
         )
     assert await apply_migrations(engine) == migrations.SCHEMA_VERSION
     assert await _version(engine) == migrations.SCHEMA_VERSION
     async with engine.connect() as connection:
-        assert await connection.scalar(text("SELECT COUNT(*) FROM conversations")) == 1
+        assert await connection.scalar(text("SELECT content FROM messages")) == "kept"
     await engine.dispose()
 
 
@@ -173,7 +176,7 @@ async def test_v2_database_migrates_to_v3_keeping_jobs(tmp_path) -> None:
     await _stamp(engine, 2)
     factory = async_sessionmaker(engine, expire_on_commit=False)
     await initialize_database(engine, factory)
-    assert await _version(engine) == 3
+    assert await _version(engine) == migrations.SCHEMA_VERSION
     async with engine.connect() as connection:
         columns = {row[1] for row in await connection.execute(text("PRAGMA table_info(post_jobs)"))}
         tables = set(
@@ -219,6 +222,128 @@ async def test_v2_database_migrates_to_v3_keeping_jobs(tmp_path) -> None:
         again = await job_service.enqueue_job(session, "summary", 3, 9)
         assert again.id == 7
         assert await session.scalar(text("SELECT COUNT(*) FROM post_jobs")) == 1
+    await engine.dispose()
+
+
+async def test_v3_database_migrates_to_v4_keeping_messages(tmp_path) -> None:
+    engine = create_engine(f"sqlite+aiosqlite:///{tmp_path / 'v3.db'}")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+        await connection.execute(text("DROP TABLE messages"))
+        await connection.execute(
+            text(
+                "CREATE TABLE conversations ("
+                "id INTEGER NOT NULL, "
+                "created_at DATETIME NOT NULL, "
+                "PRIMARY KEY (id))"
+            )
+        )
+        await connection.execute(
+            text(
+                "CREATE TABLE messages ("
+                "id INTEGER NOT NULL, "
+                "conversation_id INTEGER NOT NULL, "
+                "role VARCHAR(20) NOT NULL, "
+                "content TEXT NOT NULL, "
+                "token JSON, "
+                "tool_calls JSON, "
+                "tool_call_id VARCHAR(255), "
+                "metadata JSON, "
+                "archived_at DATETIME, "
+                "created_at DATETIME NOT NULL, "
+                "PRIMARY KEY (id), "
+                "FOREIGN KEY(conversation_id) REFERENCES conversations (id) "
+                "ON DELETE CASCADE)"
+            )
+        )
+        await connection.execute(
+            text("CREATE INDEX ix_messages_conversation_id ON messages (conversation_id)")
+        )
+        await connection.execute(
+            text("CREATE INDEX ix_messages_archived_at ON messages (archived_at)")
+        )
+        await connection.execute(
+            text("INSERT INTO conversations (id, created_at) VALUES (1, '2026-01-01 00:00:00')")
+        )
+        await connection.execute(
+            text(
+                "INSERT INTO messages ("
+                "id, conversation_id, role, content, token, tool_calls, tool_call_id, "
+                "metadata, archived_at, created_at"
+                ") VALUES "
+                "(4, 1, 'user', 'hello', '{\"m\": 3}', NULL, NULL, "
+                "'{\"front_stage\": true}', NULL, '2026-06-01 00:00:00'), "
+                "(5, 1, 'assistant', 'hi', NULL, '[{\"id\": \"c1\"}]', 'c1', "
+                "NULL, '2026-06-02 00:00:00', '2026-06-01 01:00:00')"
+            )
+        )
+    await _stamp(engine, 3)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    await initialize_database(engine, factory)
+    assert await _version(engine) == 4
+    async with engine.connect() as connection:
+        columns = {row[1] for row in await connection.execute(text("PRAGMA table_info(messages)"))}
+        tables = set(
+            await connection.scalars(text("SELECT name FROM sqlite_master WHERE type = 'table'"))
+        )
+        indexes = set(
+            await connection.scalars(
+                text(
+                    "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'messages'"
+                )
+            )
+        )
+        rows = (
+            await connection.execute(
+                text(
+                    "SELECT id, role, content, token, tool_calls, tool_call_id, "
+                    "metadata, archived_at, created_at FROM messages ORDER BY id"
+                )
+            )
+        ).all()
+        table_sql = await connection.scalar(
+            text("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'messages'")
+        )
+    assert "conversation_id" not in columns
+    assert columns == {
+        "id",
+        "role",
+        "content",
+        "token",
+        "tool_calls",
+        "tool_call_id",
+        "metadata",
+        "archived_at",
+        "created_at",
+    }
+    assert "conversations" not in tables
+    assert "ix_messages_conversation_id" not in indexes
+    assert "ix_messages_archived_at" in indexes
+    assert "conversation_id" not in (table_sql or "")
+    assert [tuple(row) for row in rows] == [
+        (
+            4,
+            "user",
+            "hello",
+            '{"m": 3}',
+            None,
+            None,
+            '{"front_stage": true}',
+            None,
+            "2026-06-01 00:00:00",
+        ),
+        (
+            5,
+            "assistant",
+            "hi",
+            None,
+            '[{"id": "c1"}]',
+            "c1",
+            None,
+            "2026-06-02 00:00:00",
+            "2026-06-01 01:00:00",
+        ),
+    ]
     await engine.dispose()
 
 

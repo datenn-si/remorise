@@ -62,7 +62,7 @@ Remorise は現実の会話を模しています。
 - バックエンドは非同期で保ちます（FastAPI、SQLAlchemy Async / aiosqlite、`AsyncOpenAI`）。
 - 初期デプロイは、SQLite 上の1キャラクター、1つの永続会話です。
 - スキーマは起動時に現在のモデル定義から作成され（`create_all`）、その後マイグレーションが走ります（`app/database/migrations.py`）。
-  スキーマ版数は `schema_version` テーブルで管理し、現在の版数は 3 です。
+  スキーマ版数は `schema_version` テーブルで管理し、現在の版数は 4 です。
   刻印のない DB は、いまのモデル定義から作られたものとして現在の版数で刻印されます。
 
   既存データを書き換えるスキーマ変更は、同じ変更でマイグレーションステップ（`MIGRATIONS`）を追加し、`SCHEMA_VERSION` を上げること。
