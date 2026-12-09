@@ -20,7 +20,9 @@ Remorise へのコントリビューションを歓迎します。
 - pnpm 12
 - Python 3.11+
 - [uv](https://docs.astral.sh/uv/)
-- OpenAI 互換 API を持つ LLM サーバー
+- llama.cpp に同梱の llama-server
+
+対応する LLM プロバイダは llama.cpp のみで、その他は動作保証・サポートの対象外です。
 
 ### リポジトリのクローンと依存関係のセットアップ
 
@@ -75,8 +77,9 @@ pnpm typecheck
 
 ### 推論バックエンド
 
-- 会話の生成には、OpenAI 互換 API を持つ LLM サーバーの別プロセスが必要です（検証は llama.cpp で行っています）。
-  接続先、API キー、モデルは `.env` での指定が必須です（`backend/.env.example` に例があります）。
+- 会話の生成には、llama.cpp の llama-server が必要です。対応する LLM プロバイダは llama.cpp のみで、その他は動作保証・サポートの対象外です。  
+  接続先（`LLM_BASE_URL`）とモデル名は `.env` での指定が必須です（`backend/.env.example` に例があります）。  
+  `LLM_API_KEY` は任意です。サーバー側に手動で API キーを設定した場合のみ必要です。設定していない場合は空のままでよいです。
 - 推論なしでも、バックエンドとフロントエンドのテストは実行できます。
 
 ## 起動

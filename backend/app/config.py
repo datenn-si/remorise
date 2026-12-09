@@ -100,9 +100,11 @@ class Settings(BaseSettings):
     def env_file(self) -> Path:
         return self._env_file
 
-    # No defaults: the connection values belong to the user's LLM
-    # server, so an unset one is a startup error rather than a
-    # silent guess (see validate_llm_connection).
+    # No defaults for the endpoint and the model: they belong to the
+    # user's LLM server, so an unset one is a startup error rather
+    # than a silent guess (see validate_llm_connection). The API key
+    # is optional. llama-server needs one only when started with
+    # --api-key, and an empty value must still start.
     llm_base_url: str = ""
     llm_api_key: str = ""
     llm_model: str = ""
@@ -195,10 +197,6 @@ class Settings(BaseSettings):
         if not self.llm_base_url:
             raise ValueError(
                 "llm_base_url must be set: specify LLM_BASE_URL in .env (there is no default)"
-            )
-        if not self.llm_api_key:
-            raise ValueError(
-                "llm_api_key must be set: specify LLM_API_KEY in .env (there is no default)"
             )
         if not self.llm_model:
             raise ValueError(

@@ -6,7 +6,7 @@ Remorise は、永続化されるチャット、長期記憶、キャラクタ�
 
 - Python 3.11+
 - [uv](https://docs.astral.sh/uv/)
-- OpenAI 互換 API を提供する LLM API（動作を検証しているのは llama.cpp のみです）
+- llama.cpp に同梱の llama-server（対応する LLM プロバイダは llama.cpp のみで、その他は動作保証・サポートの対象外です）
 
 ## 開発サーバー
 
@@ -30,7 +30,11 @@ API でない未知のパスはクライアント側ルーティングのため�
 
 ### .env による設定
 
-モデルの接続先、モデル名、API キー、`REMORISE_DATA_DIR` は `.env` で変更します。接続先（`LLM_BASE_URL`）、API キー、モデル名に既定はなく、`.env` での指定が必須です。
+モデルの接続先、モデル名、API キー、`REMORISE_DATA_DIR` は `.env` で変更します。
+接続先（`LLM_BASE_URL`）とモデル名に既定はなく、`.env` での指定が必須です。
+
+`LLM_API_KEY` は任意です。サーバー側に手動で API キーを設定した場合のみ必要です。  
+設定していない場合は空のままでよいです。
 
 ### DB への設定保存
 
