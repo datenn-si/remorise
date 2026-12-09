@@ -240,6 +240,14 @@ export function CharacterSprite({
   );
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const images = useRef(new Map<string, HTMLImageElement>());
+  // The config the loaded images belong to. Draws check it against
+  // the current config and sit out a swap: the draw effects and the
+  // animation loop can run between the render that swaps the config
+  // and the load that follows it, and compositing the new config's
+  // layers from the old (or still empty) image set would cache an
+  // empty sheet under the new layers' key, where it stays until
+  // the layer set or the surface size changes.
+  const imagesSprite = useRef<SpriteConfig | null>(null);
   const onAssetsLoadedRef = useRef(onAssetsLoaded);
   onAssetsLoadedRef.current = onAssetsLoaded;
   const onRenderUnavailableRef = useRef(onRenderUnavailable);
@@ -312,6 +320,7 @@ export function CharacterSprite({
       if (cancelled) return;
       onAssetsLoadedRef.current?.(new Set(loaded.keys()));
       images.current = loaded;
+      imagesSprite.current = sprite;
       setReady(true);
       const missing = urls.filter((url) => !loaded.has(url));
       if (missing.length === 0) return;
@@ -423,6 +432,7 @@ export function CharacterSprite({
     if (!renderer) return;
     if (contextLostRef.current) return;
     const current = drawState.current;
+    if (imagesSprite.current !== current.sprite) return;
     drawSprite(
       renderer,
       current.groups,
@@ -443,16 +453,18 @@ export function CharacterSprite({
     if (!renderer) return;
     const scale = () => canvas.width / drawState.current.sprite.image.width;
     const initial = drawState.current;
-    drawSpriteAnimated(
-      renderer,
-      initial.groups,
-      images.current,
-      initial.sprite,
-      spriteTransform(motionState.current, initial.motion, initial.sprite.image),
-      scale(),
-      performance.now() * initial.motion.speed,
-      { ...DEFAULT_WARP, amplitude: initial.motion.amplitude },
-    );
+    if (imagesSprite.current === initial.sprite) {
+      drawSpriteAnimated(
+        renderer,
+        initial.groups,
+        images.current,
+        initial.sprite,
+        spriteTransform(motionState.current, initial.motion, initial.sprite.image),
+        scale(),
+        performance.now() * initial.motion.speed,
+        { ...DEFAULT_WARP, amplitude: initial.motion.amplitude },
+      );
+    }
     let frame = 0;
     let lastDrawn = 0;
     let lastTick: number | null = null;
@@ -471,6 +483,10 @@ export function CharacterSprite({
       lastTick = timeMs;
       lastDrawn = timeMs;
       const current = drawState.current;
+      if (imagesSprite.current !== current.sprite) {
+        lastTick = null;
+        return;
+      }
       motionState.current = stepMotion(motionState.current, dtMs, current.sprite.image);
       drawSpriteAnimated(
         renderer,

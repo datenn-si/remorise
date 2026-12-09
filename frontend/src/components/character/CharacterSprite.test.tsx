@@ -1,6 +1,6 @@
 import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_SPRITE } from '../../lib/spriteLayers';
+import { DEFAULT_SPRITE, type SpriteConfig } from '../../lib/spriteLayers';
 import { DEFAULT_MOTION } from '../../lib/spriteMotion';
 import { CharacterSprite } from './CharacterSprite';
 
@@ -191,5 +191,91 @@ describe('CharacterSprite WebGL availability', () => {
     });
     expect(onRenderUnavailable).not.toHaveBeenCalled();
     expect(container.querySelector('canvas')).not.toBeNull();
+  });
+});
+
+class FakeImage {
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  private srcValue = '';
+  static instances: FakeImage[] = [];
+  static held = new Set<string>();
+
+  constructor() {
+    FakeImage.instances.push(this);
+  }
+
+  set src(value: string) {
+    this.srcValue = value;
+    if (!FakeImage.held.has(value)) {
+      queueMicrotask(() => this.onload?.());
+    }
+  }
+
+  get src() {
+    return this.srcValue;
+  }
+
+  static release(url: string) {
+    FakeImage.held.delete(url);
+    for (const image of FakeImage.instances) {
+      if (image.src === url) image.onload?.();
+    }
+  }
+}
+
+function spriteWithPoseLayer(root: string, path: string): SpriteConfig {
+  return {
+    ...DEFAULT_SPRITE,
+    root,
+    paint: ['pose'],
+    poses: { 'arms-down': [path] },
+    expressions: { normal: { base: null, mouth: [] } },
+  };
+}
+
+describe('CharacterSprite sprite swap', () => {
+  const originalGetContext = HTMLCanvasElement.prototype.getContext;
+  const drawImage = vi.fn();
+
+  beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', NoopObserver);
+    vi.stubGlobal('IntersectionObserver', NoopObserver);
+    vi.stubGlobal('Image', FakeImage);
+    FakeImage.instances = [];
+    FakeImage.held = new Set();
+    drawImage.mockClear();
+    HTMLCanvasElement.prototype.getContext = function (type: string) {
+      if (type === 'webgl') return createFakeGl();
+      if (type === '2d') {
+        return { setTransform: () => {}, translate: () => {}, scale: () => {}, drawImage };
+      }
+      return null;
+    } as typeof HTMLCanvasElement.prototype.getContext;
+  });
+
+  afterEach(() => {
+    HTMLCanvasElement.prototype.getContext = originalGetContext;
+    vi.unstubAllGlobals();
+  });
+
+  it('composites the new sprite from its own images after a swap', async () => {
+    const spriteA = spriteWithPoseLayer('/a', 'body.png');
+    const spriteB = spriteWithPoseLayer('/b', 'body.png');
+    FakeImage.held.add('/b/body.png');
+    const { rerender } = render(<CharacterSprite {...baseProps} sprite={spriteA} />);
+    await act(async () => {});
+    expect(drawImage).toHaveBeenCalled();
+    const drawnForA = drawImage.mock.calls.map((call) => (call[0] as FakeImage).src);
+    expect(drawnForA).toContain('/a/body.png');
+    drawImage.mockClear();
+
+    rerender(<CharacterSprite {...baseProps} sprite={spriteB} />);
+    await act(async () => {});
+
+    FakeImage.release('/b/body.png');
+    await act(async () => {});
+    const drawnForB = drawImage.mock.calls.map((call) => (call[0] as FakeImage).src);
+    expect(drawnForB).toContain('/b/body.png');
   });
 });
