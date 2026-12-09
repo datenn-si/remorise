@@ -438,7 +438,6 @@ async def run_memory_agent(
     session_factory: async_sessionmaker[AsyncSession] | None = None,
     message_id: int | None = None,
     source_date: datetime | None = None,
-    previous_missed_terms: Sequence[str] = (),
     profile: UserProfile | None = None,
     birthday_today: bool = False,
 ) -> AgentResult:
@@ -452,7 +451,6 @@ async def run_memory_agent(
     ctx = TurnContext(
         settings=settings,
         source_date=source_date or utc_now(),
-        missed_terms=list(previous_missed_terms),
     )
     result = AgentResult(ctx=ctx)
     messages: list[dict[str, Any]] = [

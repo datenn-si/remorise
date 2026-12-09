@@ -199,7 +199,7 @@ def file_terms(
     return changed
 
 
-def learn_terms(memory: Memory, terms: Sequence[str], *, missed: bool = False) -> bool:
+def learn_terms(memory: Memory, terms: Sequence[str]) -> bool:
     """Learn search terms into a memory's stored term lists.
 
     The backfill, classified by how the database actually matched
@@ -211,13 +211,6 @@ def learn_terms(memory: Memory, terms: Sequence[str], *, missed: bool = False) -
     privilege (crossing to a forgotten row) is earned by exactly this
     kind of demonstrated hit, never granted to a term that merely rode
     along in a successful query. There is no demotion.
-
-    With ``missed=True`` (the vocabulary-gap path: a search missed
-    this memory on these terms and the fact was reached another way),
-    terms that match neither side are filed as abstract terms anyway:
-    they are the user's own words for the topic, and filing them is
-    what makes the next similar query match. They never enter the
-    specific list without a demonstrated content-side hit.
     """
     strong, weak = classify_terms(memory, list(terms))
     specifics = list(memory.specific_terms or [])
@@ -233,7 +226,7 @@ def learn_terms(memory: Memory, terms: Sequence[str], *, missed: bool = False) -
             if term in concepts:
                 concepts.remove(term)
                 changed = True
-        elif term in weak or missed:
+        elif term in weak:
             if term not in concepts and term not in specifics:
                 concepts.append(term)
                 changed = True
@@ -271,7 +264,6 @@ class TurnContext:
     rows: dict[int, Memory] = field(default_factory=dict)
     ranks: dict[int, int] = field(default_factory=dict)
     notification_terms: set[str] = field(default_factory=set)
-    missed_terms: list[str] = field(default_factory=list)
     created_ids: list[int] = field(default_factory=list)
     restored_ids: list[int] = field(default_factory=list)
     recalled_ids: list[int] = field(default_factory=list)
@@ -391,20 +383,8 @@ async def agent_search(
         reached.append(row)
         results.append(agent_row_payload(row, hit_type=hit_type, action="accessed"))
     if reached:
-        # Vocabulary-gap learning: terms of earlier searches in this
-        # session (or of the previous turn) that missed entirely are
-        # filed into the first memory this search reached, as abstract
-        # terms — the user's own words for the topic.
-        if ctx.missed_terms:
-            target = reached[0]
-            if learn_terms(target, ctx.missed_terms, missed=True):
-                memory_lifecycle.record_content_update(target, "conversation", "explicit")
-            ctx.missed_terms = []
         status = "hit"
     else:
-        for term in terms:
-            if term not in ctx.missed_terms:
-                ctx.missed_terms.append(term)
         status = "forgotten_undisclosed" if undisclosed else "no_hit"
     ctx.searches.append(SearchRecord(terms=list(terms), pointing=pointing, result=status))
     await session.flush()
