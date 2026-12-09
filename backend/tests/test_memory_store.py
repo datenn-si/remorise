@@ -528,27 +528,6 @@ async def test_neighbors_are_reference_only(tmp_path: Path) -> None:
     await engine.dispose()
 
 
-@pytest.mark.asyncio
-async def test_missed_terms_are_filed_as_abstract_terms(tmp_path: Path) -> None:
-    engine, factory = await make_factory(tmp_path)
-    row = await add_memory(
-        factory,
-        memory_row("ピアノを習っている", specific_terms=["ピアノ"], keywords=[]),
-    )
-    async with factory() as session:
-        ctx = make_ctx()
-        missed = await memory_store.agent_search(session, ctx, terms=["レッスン"])
-        assert missed["status"] == "no_hit"
-        assert ctx.missed_terms == ["レッスン"]
-        hit = await memory_store.agent_search(session, ctx, terms=["ピアノ"])
-        await session.commit()
-        assert hit["status"] == "hit"
-        stored = await session.get(Memory, row.id)
-        assert "レッスン" in (stored.keywords or [])
-        assert "レッスン" not in (stored.specific_terms or [])
-    await engine.dispose()
-
-
 def test_learn_terms_promotes_only_demonstrated_terms() -> None:
     row = memory_row("ピアノを習っている", specific_terms=[], keywords=["音楽", "ピアノ"])
     changed = memory_store.learn_terms(row, ["ピアノ", "音楽", "無関係な語"])

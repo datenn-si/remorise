@@ -115,33 +115,6 @@ def _stored_front_record(user_message: Message) -> dict[str, Any] | None:
     return raw
 
 
-def _previous_missed_terms(rows: list[Message]) -> list[str]:
-    """Search terms of the previous turn whose retrieval missed entirely.
-
-    When that turn's recorded debug shows searches but no disclosure
-    and no recall, its words are candidates for the vocabulary-gap
-    backfill: if this turn's session reaches a memory, the missed
-    words are filed into it as abstract terms (in memory_store).
-    """
-    for row in reversed(rows):
-        if row.role != "assistant" or not row.metadata_json:
-            continue
-        debug = row.metadata_json.get("memory_search")
-        if not isinstance(debug, dict):
-            return []
-        if debug.get("searches") and not debug.get("disclosed") and not debug.get("recalled_ids"):
-            terms: list[str] = []
-            for search in debug["searches"]:
-                if isinstance(search, dict):
-                    for term in search.get("terms") or []:
-                        term = str(term)
-                        if term not in terms:
-                            terms.append(term)
-            return terms
-        return []
-    return []
-
-
 async def _apply_handover_limits(
     settings: Settings,
     delivered: list[DeliveredMemory],
@@ -357,7 +330,6 @@ async def _prepare_turn(
                 session_factory=session_factory,
                 message_id=user_message.id,
                 source_date=as_utc(user_message.created_at),
-                previous_missed_terms=_previous_missed_terms(rows),
                 profile=profile,
                 birthday_today=birthday_today,
             )
