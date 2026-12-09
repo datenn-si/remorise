@@ -2,7 +2,7 @@
 //
 // Strategy: the static shell (HTML, built JS/CSS, icons, manifest)
 // is cached so the frontend renders offline. API traffic is never
-// cached: requests to /api/ and /health always go to the network.
+// cached: requests to /api/ always go to the network.
 // Bump SHELL_CACHE when the shell contract changes; activation
 // deletes every older cache.
 const SHELL_CACHE = 'remorise-shell-v3';
@@ -72,7 +72,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/') || url.pathname === '/health') return;
+  if (url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') {
     // Pages: network first so a fresh deploy lands; the cached

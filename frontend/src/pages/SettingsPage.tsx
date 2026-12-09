@@ -18,7 +18,7 @@ export function SettingsPage() {
   const prefs = useSyncExternalStore(subscribePreferences, getPreferences);
   const shownHue = useSyncExternalStore(subscribePreferences, getEffectiveHue);
   const characterThemeActive = prefs.characterTheme;
-  const inferenceStatus = useInferenceStatus();
+  const inferenceStatus = useInferenceStatus().status;
   const turnInProgress = inferenceStatus?.active === 'foreground';
 
   useEffect(() => {

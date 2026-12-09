@@ -201,7 +201,9 @@ describe('service worker navigation handling', () => {
   it('never intercepts API calls or non-GET requests', async () => {
     const worker = loadWorker(okFetch);
     expect(worker.dispatchFetch({ url: `${ORIGIN}/api/chat`, mode: 'cors' })).toBeNull();
-    expect(worker.dispatchFetch({ url: `${ORIGIN}/health`, mode: 'cors' })).toBeNull();
+    expect(
+      worker.dispatchFetch({ url: `${ORIGIN}/api/chat/inference-status`, mode: 'cors' }),
+    ).toBeNull();
     expect(worker.dispatchFetch({ url: `${ORIGIN}/`, method: 'POST', mode: 'cors' })).toBeNull();
   });
 

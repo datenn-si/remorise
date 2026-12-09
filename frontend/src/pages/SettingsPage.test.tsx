@@ -13,7 +13,7 @@ vi.mock('../components/settings/ServerSettingsForm', () => ({
 const mockedUseInferenceStatus = vi.mocked(useInferenceStatus);
 
 function renderPage(status: InferenceStatus | null) {
-  mockedUseInferenceStatus.mockReturnValue(status);
+  mockedUseInferenceStatus.mockReturnValue({ status, online: true });
   return render(
     <MemoryRouter>
       <SettingsPage />

@@ -70,11 +70,16 @@ async def test_unknown_api_path_stays_a_json_404(tmp_path) -> None:
     assert response.text != INDEX
 
 
-async def test_health_wins_over_the_catch_all(tmp_path) -> None:
+async def test_inference_status_wins_over_the_catch_all(tmp_path) -> None:
     app = make_app(tmp_path, make_dist(tmp_path))
-    response = await get(app, "/health")
+    response = await get(app, "/api/chat/inference-status")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json() == {
+        "active": None,
+        "background_kind": None,
+        "foreground_waiting": False,
+        "foreground_phase": None,
+    }
 
 
 async def test_paths_cannot_escape_the_dist_directory(tmp_path) -> None:
@@ -91,8 +96,8 @@ async def test_missing_dist_runs_api_only(tmp_path) -> None:
     assert app.state.frontend_dist is None
     response = await get(app, "/")
     assert response.status_code == 404
-    health = await get(app, "/health")
-    assert health.status_code == 200
+    status = await get(app, "/api/chat/inference-status")
+    assert status.status_code == 200
 
 
 async def test_dist_without_index_runs_api_only(tmp_path) -> None:
