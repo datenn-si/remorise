@@ -184,11 +184,13 @@ export function ChatPage() {
   const { pathname } = useLocation();
   // Debug mode renders background jobs as rows in the chat timeline,
   // positioned by their recorded timestamps. Refetch when a turn
-  // settles (jobs are registered at turn boundaries); fetch errors are
-  // left to the /pipeline page to surface, the timeline keeps its
-  // last list.
+  // settles (jobs are registered at turn boundaries) and when
+  // background work settles (jobs complete there, after the turn is
+  // already over); fetch errors are left to the /pipeline page to
+  // surface, the timeline keeps its last list.
   const [debugJobs, setDebugJobs] = useState<DebugJob[]>([]);
   const [debugSummaries, setDebugSummaries] = useState<DebugSummary[]>([]);
+  const [debugRefreshTick, setDebugRefreshTick] = useState(0);
   const messageCount = chat.messages.length;
   const phase = chat.phase;
   useEffect(() => {
@@ -212,7 +214,7 @@ export function ChatPage() {
     return () => {
       cancelled = true;
     };
-  }, [debug, phase, messageCount]);
+  }, [debug, phase, messageCount, debugRefreshTick]);
   const reloadHistory = chat.reloadHistory;
   const messagesRef = useRef(chat.messages);
   messagesRef.current = chat.messages;
@@ -229,6 +231,26 @@ export function ChatPage() {
     onForegroundSettled: handleForegroundSettled,
     version: healthVersion,
   });
+  // A background job (for example a summary) completes after the turn
+  // that registered it, when neither the phase nor the message count
+  // changes, so the debug refetch above would never run for its
+  // completion. The inference poll sees the work settle; turn that
+  // transition into a refetch.
+  const backgroundBusyRef = useRef(false);
+  useEffect(() => {
+    const busy =
+      inferenceStatus !== null &&
+      (inferenceStatus.active === 'background' || inferenceStatus.foreground_waiting);
+    if (
+      backgroundBusyRef.current &&
+      inferenceStatus !== null &&
+      inferenceStatus.active === null &&
+      !inferenceStatus.foreground_waiting
+    ) {
+      setDebugRefreshTick((tick) => tick + 1);
+    }
+    backgroundBusyRef.current = busy;
+  }, [inferenceStatus]);
   const flags = spriteFlags(chat.phase);
   const backgroundThinking = showsBackgroundThinking(inferenceStatus, chat.phase);
   const remoteSpeaking = showsRemoteSpeaking(inferenceStatus, chat.phase);
