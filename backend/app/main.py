@@ -130,10 +130,6 @@ def create_app(settings: Settings | None = None, frontend_dist: Path | None = No
     application.include_router(debug_router)
     application.include_router(settings_router)
 
-    @application.get("/health", tags=["health"])
-    async def health() -> dict[str, str]:
-        return {"status": "ok"}
-
     application.state.frontend_dist = _mount_frontend(
         application, frontend_dist or default_frontend_dist()
     )

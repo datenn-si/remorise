@@ -4,14 +4,13 @@ import { defineConfig } from 'vitest/config';
 
 // Set by dev.py when the dev servers bind a non-default address
 // (python dev.py --host <address>, see ../dev.py). The page and its API
-// calls then share one origin: /api and /health are proxied to the
-// backend running on this machine, so the UI also works when opened
-// from another device. Without it, everything stays on localhost.
+// calls then share one origin: /api is proxied to the backend running
+// on this machine, so the UI also works when opened from another
+// device. Without it, everything stays on localhost.
 const devHost = process.env.REMORISE_DEV_HOST;
 const apiTarget = `http://${devHost && devHost !== '0.0.0.0' ? devHost : '127.0.0.1'}:8000`;
 const proxy = {
   '/api': { target: apiTarget },
-  '/health': { target: apiTarget },
 };
 
 export default defineConfig({

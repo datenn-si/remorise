@@ -19,7 +19,6 @@ import { Modal } from '../components/common/Modal';
 import { useCharacter } from '../hooks/useCharacter';
 import { useChat } from '../hooks/useChat';
 import { useFullscreen } from '../hooks/useFullscreen';
-import { useHealth } from '../hooks/useHealth';
 import { useInferenceStatus } from '../hooks/useInferenceStatus';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 import { useViewportShift } from '../hooks/useViewportShift';
@@ -52,7 +51,6 @@ import { iconButtonClass } from '../lib/ui';
 export function ChatPage() {
   const character = useCharacter();
   const [healthVersion, setHealthVersion] = useState(0);
-  const online = useHealth(healthVersion);
   const [reconnecting, setReconnecting] = useState(false);
   const [draft, setDraft] = useState('');
   // A rejected send hands its text back here so it can be edited and
@@ -227,7 +225,10 @@ export function ChatPage() {
   const handleForegroundSettled = useCallback(() => {
     if (messagesRef.current.some((message) => message.dangling)) reloadHistory();
   }, [reloadHistory]);
-  const inferenceStatus = useInferenceStatus({ onForegroundSettled: handleForegroundSettled });
+  const { status: inferenceStatus, online } = useInferenceStatus({
+    onForegroundSettled: handleForegroundSettled,
+    version: healthVersion,
+  });
   const flags = spriteFlags(chat.phase);
   const backgroundThinking = showsBackgroundThinking(inferenceStatus, chat.phase);
   const remoteSpeaking = showsRemoteSpeaking(inferenceStatus, chat.phase);
@@ -493,13 +494,13 @@ export function ChatPage() {
           </div>
           {stripFade.left && (
             <div
-              className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-canvas to-transparent"
+              className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-linear-to-r from-canvas to-transparent"
               aria-hidden="true"
             />
           )}
           {stripFade.right && (
             <div
-              className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-canvas to-transparent"
+              className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-linear-to-l from-canvas to-transparent"
               aria-hidden="true"
             />
           )}

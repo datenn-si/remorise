@@ -4,15 +4,16 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { ChatPage } from './ChatPage';
 import { useCharacter } from '../hooks/useCharacter';
 import { useChat } from '../hooks/useChat';
-import { useHealth } from '../hooks/useHealth';
+import { useInferenceStatus } from '../hooks/useInferenceStatus';
 import { getPreferences, setPreferences } from '../lib/preferences';
 import { DEFAULT_SPRITE } from '../lib/spriteLayers';
 import { getServerSettings } from '../services/settings';
 
 vi.mock('../hooks/useCharacter', () => ({ useCharacter: vi.fn() }));
 vi.mock('../hooks/useChat', () => ({ useChat: vi.fn() }));
-vi.mock('../hooks/useHealth', () => ({ useHealth: vi.fn(() => true) }));
-vi.mock('../hooks/useInferenceStatus', () => ({ useInferenceStatus: () => null }));
+vi.mock('../hooks/useInferenceStatus', () => ({
+  useInferenceStatus: vi.fn(() => ({ status: null, online: true })),
+}));
 vi.mock('../hooks/useFullscreen', () => ({
   useFullscreen: () => ({ supported: false, fullscreen: false, toggle: () => {} }),
 }));
@@ -136,7 +137,7 @@ function stubClientHeight(px: number) {
 beforeEach(() => {
   localStorage.clear();
   setPreferences({ debug: false, spriteOverlap: null, spriteFade: 50, foregroundOpacity: 100 });
-  vi.mocked(useHealth).mockReturnValue(true);
+  vi.mocked(useInferenceStatus).mockReturnValue({ status: null, online: true });
   mockHooks();
 });
 
@@ -177,14 +178,14 @@ describe('ChatPage sprite/message overlap', () => {
 
   describe('ChatPage backend connection', () => {
     it('shows a retryable error when the backend is offline', () => {
-      vi.mocked(useHealth).mockReturnValue(false);
+      vi.mocked(useInferenceStatus).mockReturnValue({ status: null, online: false });
       const { getByRole } = renderPage();
       expect(getByRole('alert').textContent).toContain('バックエンドに接続できません。');
       expect(getByRole('button', { name: '再試行' })).toBeTruthy();
     });
 
     it('shows a reconnecting note while the offline retry is in flight', async () => {
-      vi.mocked(useHealth).mockReturnValue(false);
+      vi.mocked(useInferenceStatus).mockReturnValue({ status: null, online: false });
       let finishReload: () => void = () => {};
       const pendingReload = new Promise<void>((resolve) => {
         finishReload = resolve;

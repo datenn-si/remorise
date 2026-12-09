@@ -5,6 +5,6 @@ import { apiUrl } from './api';
 describe('apiUrl', () => {
   it('targets the page origin so the Vite proxy carries API calls', () => {
     expect(apiUrl('/api/settings')).toBe('/api/settings');
-    expect(apiUrl('/health')).toBe('/health');
+    expect(apiUrl('/api/chat/inference-status')).toBe('/api/chat/inference-status');
   });
 });

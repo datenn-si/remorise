@@ -1,7 +1,7 @@
 import { apiErrorMessage, CONNECTION_ERROR_MESSAGE } from '../lib/errors';
 
 // API calls go to the page's own origin: in development the Vite server
-// proxies /api and /health to the backend (see vite.config.ts), which
+// proxies /api to the backend (see vite.config.ts), which
 // keeps API calls working when the dev UI is opened from another
 // device, and in production the backend serves the page itself.
 
@@ -62,10 +62,6 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
       'invalid_response',
     );
   }
-}
-
-export function getHealth(signal?: AbortSignal): Promise<{ status: string }> {
-  return request('/health', { signal });
 }
 
 function readCode(body: unknown): string | undefined {
