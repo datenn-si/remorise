@@ -1,7 +1,7 @@
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { emptyTrace } from '../../lib/chatState';
-import type { DisplayMessage } from '../../types/chat';
+import type { DisplayMessage, FrontStageDebug } from '../../types/chat';
 import { MessageList } from './MessageList';
 
 describe('MessageList', () => {
@@ -249,17 +249,31 @@ describe('MessageList', () => {
   });
 
   it('shows a dangling turn front stage formatted, never as a raw metadata dump', () => {
-    const record = {
-      keywords: ['合言葉'],
-      reminds: false,
-      emotion: {
-        primary: 'happy' as const,
-        intensity: 0.8,
-        secondary: null,
-        secondary_intensity: 0,
-        mood: '嬉しい',
+    const record: FrontStageDebug = {
+      version: 2,
+      agent: {
+        searches: [{ terms: ['合言葉'], pointing: false, result: 'no_hit' }],
+        disclosed: [],
+        recalled_ids: [],
+        restored_ids: [],
+        created_ids: [],
+        notification_terms: [],
+        ask_back_ids: [],
       },
-      affinity: { delta: 2, reason: '親切な会話' },
+      emotion: {
+        emotion: {
+          primary: 'happy',
+          intensity: 0.8,
+          secondary: null,
+          secondary_intensity: 0,
+          mood: '嬉しい',
+        },
+        affinity: { delta: 2, reason: '親切な会話' },
+      },
+      emotion_applied: true,
+      delivered: [{ id: 82, delivery: 'hit' }],
+      ask_back_ids: [],
+      notification_terms: [],
     };
     const { container } = render(
       <MessageList
@@ -305,7 +319,23 @@ describe('MessageList', () => {
             id: 'msg-1',
             role: 'user' as const,
             content: '質問',
-            frontStage: { ...analysis, keywords: ['ひみつの語'], reminds: false },
+            frontStage: {
+              version: 2,
+              agent: {
+                searches: [{ terms: ['ひみつの語'], pointing: false, result: 'no_hit' }],
+                disclosed: [],
+                recalled_ids: [],
+                restored_ids: [],
+                created_ids: [],
+                notification_terms: [],
+                ask_back_ids: [],
+              },
+              emotion: analysis,
+              emotion_applied: true,
+              delivered: [],
+              ask_back_ids: [],
+              notification_terms: [],
+            },
           },
           {
             id: 'msg-2',

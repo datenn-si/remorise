@@ -14,7 +14,23 @@ const analysis: StateAnalysis = {
   affinity: { delta: 2, reason: '親切な会話' },
 };
 
-const frontRecord: FrontStageDebug = { ...analysis, keywords: ['記録側'], reminds: false };
+const frontRecord: FrontStageDebug = {
+  version: 2,
+  agent: {
+    searches: [{ terms: ['記録側'], pointing: false, result: 'no_hit' }],
+    disclosed: [],
+    recalled_ids: [],
+    restored_ids: [],
+    created_ids: [],
+    notification_terms: [],
+    ask_back_ids: [],
+  },
+  emotion: analysis,
+  emotion_applied: true,
+  delivered: [{ id: 82, delivery: 'hit' }],
+  ask_back_ids: [],
+  notification_terms: [],
+};
 
 function user(overrides: Partial<DisplayMessage>): DisplayMessage {
   return {
@@ -207,12 +223,31 @@ describe('buildTimeline', () => {
   });
 
   it('surfaces the front stage from the user record for a dangling turn', () => {
-    const entries = buildTimeline([user({ dangling: true, frontStage: frontRecord })], []);
+    const record: FrontStageDebug = {
+      ...frontRecord,
+      agent: {
+        ...frontRecord.agent,
+        searches: [
+          { terms: ['記録側', '京都'], pointing: false, result: 'no_hit' },
+          { terms: ['旅行'], pointing: true, result: 'hit' },
+        ],
+      },
+    };
+    const entries = buildTimeline([user({ dangling: true, frontStage: record })], []);
     expect(types(entries)).toEqual(['message', 'front']);
     const front = entries[1];
-    expect(front?.type === 'front' && front.block.analysis).toEqual(frontRecord);
+    expect(front?.type === 'front' && front.block.analysis).toEqual(analysis);
+    expect(front?.type === 'front' && front.block.keywords).toEqual(['記録側', '京都', '旅行']);
+    expect(front?.type === 'front' && front.block.search).toEqual(record.agent);
+  });
+
+  it('passes a null analysis when the dangling record has not applied stage B', () => {
+    const record: FrontStageDebug = { ...frontRecord, emotion: null, emotion_applied: false };
+    const entries = buildTimeline([user({ dangling: true, frontStage: record })], []);
+    const front = entries[1];
+    expect(front?.type === 'front' && front.block.analysis).toBeNull();
     expect(front?.type === 'front' && front.block.keywords).toEqual(['記録側']);
-    expect(front?.type === 'front' && front.block.search).toBeNull();
+    expect(front?.type === 'front' && front.block.search).toEqual(record.agent);
   });
 
   it('keeps a job whole in the block of the turn that was current at registration', () => {

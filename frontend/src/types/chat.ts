@@ -100,26 +100,6 @@ export function isStateAnalysis(value: unknown): value is StateAnalysis {
   );
 }
 
-/**
- * The front-stage analysis record the backend stores on the user message
- * (metadata key `front_stage`) so a resend can reuse it without applying
- * the state twice. Same shape as StateAnalysis plus the search keywords.
- */
-export type FrontStageDebug = StateAnalysis & {
-  keywords: string[];
-  reminds: boolean;
-};
-
-export function isFrontStageDebug(value: unknown): value is FrontStageDebug {
-  if (!isStateAnalysis(value)) return false;
-  const record = value as Record<string, unknown>;
-  return (
-    Array.isArray(record.keywords) &&
-    record.keywords.every((keyword) => typeof keyword === 'string') &&
-    typeof record.reminds === 'boolean'
-  );
-}
-
 export type MemorySearchResult = 'hit' | 'no_hit' | 'forgotten_undisclosed';
 
 export type MemoryDelivery = 'hit' | 'recall' | 'new';
@@ -179,6 +159,43 @@ export function isMemorySearchDebug(value: unknown): value is MemorySearchDebug 
     isIdList(search.created_ids) &&
     isStringList(search.notification_terms) &&
     isIdList(search.ask_back_ids)
+  );
+}
+
+/**
+ * The front-stage record the backend stores on the user message
+ * (metadata key `front_stage`) so a resend can reuse settled stages.
+ * Version 2: stage A's debug payload is `agent`, and `emotion` is the
+ * stage B analysis after it has been applied (null until then).
+ */
+export type FrontStageDebug = {
+  version: 2;
+  agent: MemorySearchDebug;
+  emotion: StateAnalysis | null;
+  emotion_applied: boolean;
+  delivered: { id: number; delivery: MemoryDelivery }[];
+  ask_back_ids: number[];
+  notification_terms: string[];
+};
+
+export function isFrontStageDebug(value: unknown): value is FrontStageDebug {
+  if (typeof value !== 'object' || value === null) return false;
+  const record = value as Record<string, unknown>;
+  return (
+    record.version === 2 &&
+    isMemorySearchDebug(record.agent) &&
+    (record.emotion === null || isStateAnalysis(record.emotion)) &&
+    typeof record.emotion_applied === 'boolean' &&
+    Array.isArray(record.delivered) &&
+    record.delivered.every(
+      (item) =>
+        typeof item === 'object' &&
+        item !== null &&
+        typeof (item as Record<string, unknown>).id === 'number' &&
+        DELIVERIES.has((item as Record<string, unknown>).delivery as string),
+    ) &&
+    isIdList(record.ask_back_ids) &&
+    isStringList(record.notification_terms)
   );
 }
 

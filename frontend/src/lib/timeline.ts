@@ -1,4 +1,9 @@
-import type { DisplayMessage, MemorySearchDebug, StateAnalysis } from '../types/chat';
+import type {
+  DisplayMessage,
+  FrontStageDebug,
+  MemorySearchDebug,
+  StateAnalysis,
+} from '../types/chat';
 import type { DebugJob, DebugSummary } from '../types/debug';
 
 /**
@@ -137,15 +142,16 @@ export function buildTimeline(
       // assistant-side record; surface the front stage from the user
       // message's own record, where the reply would have followed.
       if (message.dangling && message.frontStage) {
+        const record = message.frontStage;
         slots.push({
           kind: 'entry',
           entry: {
             type: 'front',
             id: `front-${message.id}`,
             block: {
-              analysis: message.frontStage,
-              keywords: message.frontStage.keywords,
-              search: null,
+              analysis: record.emotion,
+              keywords: recordKeywords(record),
+              search: record.agent,
             },
           },
         });
@@ -313,6 +319,11 @@ function insertSummaries(slots: Slot[], summaries: TimelineSummary[]): Slot[] {
   return merged;
 }
 
+function recordKeywords(record: FrontStageDebug | undefined): string[] {
+  if (!record) return [];
+  return record.agent.searches.flatMap((search) => search.terms);
+}
+
 function frontBlockFor(
   reply: DisplayMessage,
   lastUser: DisplayMessage | undefined,
@@ -325,7 +336,7 @@ function frontBlockFor(
     // fallback for turns whose search record is missing.
     keywords: reply.memorySearch
       ? [...new Set(reply.memorySearch.searches.flatMap((search) => search.terms))]
-      : (lastUser?.frontStage?.keywords ?? []),
+      : recordKeywords(lastUser?.frontStage),
     search: reply.memorySearch ?? null,
   };
 }
