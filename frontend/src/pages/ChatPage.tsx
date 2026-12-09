@@ -68,6 +68,7 @@ export function ChatPage() {
   // such); normal loads are the active conversation only.
   const chat = useChat(character.setState, restoreDraft, debug);
   const [spriteOn, setSpriteOn] = useState(true);
+  const [spriteView, setSpriteView] = useState(false);
   const [headerButtonsOpen, setHeaderButtonsOpen] = useState(true);
   const buttonStripRef = useRef<HTMLDivElement>(null);
   const [stripFade, setStripFade] = useState({ left: false, right: false });
@@ -229,6 +230,18 @@ export function ChatPage() {
     onForegroundSettled: handleForegroundSettled,
     version: healthVersion,
   });
+  // The sprite view is a mobile layout; a viewport that grows to the
+  // desktop layout leaves it, back to the normal side-by-side page.
+  useEffect(() => {
+    if (!spriteView || typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia('(min-width: 768px)');
+    const exit = () => {
+      if (query.matches) setSpriteView(false);
+    };
+    exit();
+    query.addEventListener('change', exit);
+    return () => query.removeEventListener('change', exit);
+  }, [spriteView]);
   const flags = spriteFlags(chat.phase);
   const backgroundThinking = showsBackgroundThinking(inferenceStatus, chat.phase);
   const remoteSpeaking = showsRemoteSpeaking(inferenceStatus, chat.phase);
@@ -397,7 +410,7 @@ export function ChatPage() {
             onScroll={updateStripFade}
             className="scrollbar-none -mx-1 flex items-center gap-2 overflow-x-auto px-1 py-0.5"
           >
-            {spriteRenderable && (
+            {!spriteView && spriteRenderable && (
               <button
                 type="button"
                 className={`${iconButtonClass} md:hidden`}
@@ -412,7 +425,7 @@ export function ChatPage() {
                 />
               </button>
             )}
-            {spriteRenderable && (
+            {!spriteView && spriteRenderable && (
               <button
                 type="button"
                 className={`${iconButtonClass} md:hidden`}
@@ -424,6 +437,18 @@ export function ChatPage() {
                 <span className="icon-[mdi--arrow-up-down] text-xl" aria-hidden="true" />
               </button>
             )}
+            {spriteRenderable && (
+              <button
+                type="button"
+                className={`${iconButtonClass} md:hidden`}
+                aria-pressed={spriteView}
+                aria-label="立ち絵だけを表示"
+                title="立ち絵だけを表示"
+                onClick={() => setSpriteView((view) => !view)}
+              >
+                <span className="icon-[mdi--account] text-xl" aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               className={iconButtonClass}
@@ -433,7 +458,7 @@ export function ChatPage() {
             >
               <span className="icon-[mdi--information] text-xl" aria-hidden="true" />
             </button>
-            {debug && (
+            {!spriteView && debug && (
               <div
                 role="group"
                 aria-label="デバッグ"
@@ -480,17 +505,21 @@ export function ChatPage() {
                 />
               </button>
             )}
-            <Link
-              to="/settings/about"
-              className={iconButtonClass}
-              aria-label="Remorise について"
-              title="Remorise について"
-            >
-              <span className="icon-[mdi--help-circle-outline] text-xl" aria-hidden="true" />
-            </Link>
-            <Link to="/settings" className={iconButtonClass} aria-label="設定" title="設定">
-              <span className="icon-[mdi--cog] text-xl" aria-hidden="true" />
-            </Link>
+            {!spriteView && (
+              <>
+                <Link
+                  to="/settings/about"
+                  className={iconButtonClass}
+                  aria-label="Remorise について"
+                  title="Remorise について"
+                >
+                  <span className="icon-[mdi--help-circle-outline] text-xl" aria-hidden="true" />
+                </Link>
+                <Link to="/settings" className={iconButtonClass} aria-label="設定" title="設定">
+                  <span className="icon-[mdi--cog] text-xl" aria-hidden="true" />
+                </Link>
+              </>
+            )}
           </div>
           {stripFade.left && (
             <div
@@ -571,7 +600,7 @@ export function ChatPage() {
           <section
             ref={spriteSectionRef}
             className={`flex w-full shrink-0 flex-col border-line max-md:pointer-events-none md:h-full md:w-fit md:max-w-[min(1024px,calc((var(--app-h,100dvh)-4rem)*1024/1536))] md:border-r ${
-              showSprite ? '' : 'max-md:hidden'
+              showSprite || spriteView ? '' : 'max-md:hidden'
             }`}
           >
             <div className="sprite-art-fade relative mx-auto aspect-1024/1536 w-(--sprite-w) overflow-hidden md:mx-0 md:h-full md:w-auto">
@@ -600,56 +629,58 @@ export function ChatPage() {
             </div>
           </section>
         )}
-        <section
-          className={`relative z-10 flex min-h-0 min-w-0 flex-1 flex-col ${
-            showSprite
-              ? 'sprite-fg-fade max-md:-mt-(--sprite-overlap) max-md:bg-[linear-gradient(to_bottom,transparent,color-mix(in_oklch,var(--color-panel)_var(--message-bg-opacity),transparent)_min(var(--sprite-overlap),var(--sprite-fade)))] md:bg-panel/35'
-              : 'bg-panel/35'
-          }`}
-        >
-          {/* The foreground opacity covers the reading content only;
-              the composer below stays solid so typing never washes out. */}
-          <div
-            className="relative flex min-h-0 flex-1 flex-col"
-            style={{ opacity: foregroundOpacity / 100 }}
+        {!spriteView && (
+          <section
+            className={`relative z-10 flex min-h-0 min-w-0 flex-1 flex-col ${
+              showSprite
+                ? 'sprite-fg-fade max-md:-mt-(--sprite-overlap) max-md:bg-[linear-gradient(to_bottom,transparent,color-mix(in_oklch,var(--color-panel)_var(--message-bg-opacity),transparent)_min(var(--sprite-overlap),var(--sprite-fade)))] md:bg-panel/35'
+                : 'bg-panel/35'
+            }`}
           >
-            <MessageList
-              messages={chat.messages}
-              loading={chat.loadingHistory}
-              activity={activity}
-              debug={debug}
-              debugExpandDefault={debugExpandDefault}
-              trace={chat.trace}
-              jobs={debug ? debugJobs : undefined}
-              summaries={debug ? debugSummaries : undefined}
-              hasMoreHistory={chat.hasMoreHistory}
-              loadingOlderHistory={chat.loadingOlderHistory}
-              onLoadOlder={() => void chat.loadOlderHistory()}
-              onResend={chat.phase === 'idle' && !chat.loadingHistory ? resendMessage : undefined}
-              topFadeSpacer={showSprite}
+            {/* The foreground opacity covers the reading content only;
+              the composer below stays solid so typing never washes out. */}
+            <div
+              className="relative flex min-h-0 flex-1 flex-col"
+              style={{ opacity: foregroundOpacity / 100 }}
+            >
+              <MessageList
+                messages={chat.messages}
+                loading={chat.loadingHistory}
+                activity={activity}
+                debug={debug}
+                debugExpandDefault={debugExpandDefault}
+                trace={chat.trace}
+                jobs={debug ? debugJobs : undefined}
+                summaries={debug ? debugSummaries : undefined}
+                hasMoreHistory={chat.hasMoreHistory}
+                loadingOlderHistory={chat.loadingOlderHistory}
+                onLoadOlder={() => void chat.loadOlderHistory()}
+                onResend={chat.phase === 'idle' && !chat.loadingHistory ? resendMessage : undefined}
+                topFadeSpacer={showSprite}
+              />
+              {activity ? (
+                // Floats over the foot of the message list: it takes no
+                // layout space, and its background fades from the message
+                // surface at the bottom edge up to transparent, so the
+                // messages underneath show through as it rises.
+                <p
+                  aria-live="polite"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 bg-[linear-gradient(to_top,color-mix(in_oklch,var(--color-panel)_var(--message-bg-opacity),transparent),transparent)] px-4 pt-10 pb-1 text-sm text-gold-text"
+                >
+                  {activity}
+                </p>
+              ) : null}
+            </div>
+            <MessageInput
+              value={draft}
+              locked={locked}
+              offline={online === false}
+              onChange={setDraft}
+              onSend={() => void submit()}
             />
-            {activity ? (
-              // Floats over the foot of the message list: it takes no
-              // layout space, and its background fades from the message
-              // surface at the bottom edge up to transparent, so the
-              // messages underneath show through as it rises.
-              <p
-                aria-live="polite"
-                className="pointer-events-none absolute inset-x-0 bottom-0 bg-[linear-gradient(to_top,color-mix(in_oklch,var(--color-panel)_var(--message-bg-opacity),transparent),transparent)] px-4 pt-10 pb-1 text-sm text-gold-text"
-              >
-                {activity}
-              </p>
-            ) : null}
-          </div>
-          <MessageInput
-            value={draft}
-            locked={locked}
-            offline={online === false}
-            onChange={setDraft}
-            onSend={() => void submit()}
-          />
-        </section>
-        {splitAdjusting && showSprite && (
+          </section>
+        )}
+        {splitAdjusting && showSprite && !spriteView && (
           <div
             role="slider"
             tabIndex={0}

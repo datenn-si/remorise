@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { ChatPage } from './ChatPage';
 import { useCharacter } from '../hooks/useCharacter';
 import { useChat } from '../hooks/useChat';
+import { useFullscreen } from '../hooks/useFullscreen';
 import { useInferenceStatus } from '../hooks/useInferenceStatus';
 import { getPreferences, setPreferences } from '../lib/preferences';
 import { DEFAULT_SPRITE } from '../lib/spriteLayers';
@@ -15,7 +16,7 @@ vi.mock('../hooks/useInferenceStatus', () => ({
   useInferenceStatus: vi.fn(() => ({ status: null, online: true })),
 }));
 vi.mock('../hooks/useFullscreen', () => ({
-  useFullscreen: () => ({ supported: false, fullscreen: false, toggle: () => {} }),
+  useFullscreen: vi.fn(() => ({ supported: false, fullscreen: false, toggle: () => {} })),
 }));
 vi.mock('../hooks/useViewportShift', () => ({ useViewportShift: () => {} }));
 vi.mock('../services/settings', () => ({
@@ -63,28 +64,31 @@ function mockHooks() {
   );
   vi.mocked(useCharacter).mockReturnValue({
     profile: {
-      name: 'ナギ',
-      profile: '',
-      personality: [],
-      speech_style: '',
-      sentence_endings: '',
-      first_person: '',
-      second_person: '',
-      relationship: '',
-      background: '',
-      gender: '',
-      birthday: '',
-      appearance: '',
-      initial_state: { emotion: 'neutral', intensity: 0.5, mood: '', affinity: 10 },
-      extra_settings: {},
+      name: 'レモラ',
+      profile: 'みんなに人気のケモミミの生えた魚娘。',
+      personality: ['元気ハツラツ', '好奇心旺盛', 'おっちょこちょい'],
+      speech_style:
+        '元気で勢いがある。伸ばし棒（ー）を多用する。ついついいらないことまで口走ってしまう。',
+      sentence_endings: '～だよねー。～だよー。～じゃない？',
+      first_person: 'あたし',
+      second_person: 'あんた',
+      relationship: 'ユーザーのことが気になっているらしい。',
+      background: 'いつも海辺で遊んでいる。魚娘なくせに泳ぐのは苦手だとか。',
+      gender: '女性',
+      birthday: '8月30日',
+      appearance:
+        'ケモミミが生えている。金色を基調に、紫色とピンクがアクセントに入った髪。水色とピンクのグラデーションのかかったエラが顔の左右にある。青色のキラキラした目。紫色のリボンが胸についたマリンセーラー服を着ている。水色の尾びれが生えている。',
+      theme_hue: 314,
+      initial_state: { emotion: 'neutral', intensity: 0, mood: 'neutral', affinity: 50 },
+      extra_settings: { 好きな食べ物: '焼き魚、スイカ', 苦手なこと: '泳ぐこと' },
     },
     state: {
       emotion: 'neutral',
-      intensity: 0.5,
+      intensity: 0,
       secondary_emotion: null,
       secondary_intensity: 0,
-      mood: '',
-      affinity: 10,
+      mood: 'neutral',
+      affinity: 50,
       last_emotion_update: '',
       updated_at: '',
     },
@@ -138,6 +142,11 @@ beforeEach(() => {
   localStorage.clear();
   setPreferences({ debug: false, spriteOverlap: null, spriteFade: 50, foregroundOpacity: 100 });
   vi.mocked(useInferenceStatus).mockReturnValue({ status: null, online: true });
+  vi.mocked(useFullscreen).mockReturnValue({
+    supported: false,
+    fullscreen: false,
+    toggle: () => {},
+  });
   mockHooks();
 });
 
@@ -205,6 +214,51 @@ describe('ChatPage sprite/message overlap', () => {
       });
       expect(getByRole('alert').textContent).toContain('バックエンドに接続できません。');
       expect(getByRole('button', { name: '再試行' })).toBeTruthy();
+    });
+  });
+
+  describe('ChatPage sprite view', () => {
+    beforeEach(() => {
+      vi.mocked(useFullscreen).mockReturnValue({
+        supported: true,
+        fullscreen: false,
+        toggle: vi.fn(),
+      });
+    });
+
+    it('shows only the sprite with a minimal header, and returns with the same button', () => {
+      const { container, getByRole, queryByRole } = renderPage();
+      fireEvent.click(getByRole('button', { name: '立ち絵だけを表示' }));
+      expect(queryByRole('button', { name: '戻る' })).toBeNull();
+      expect(getByRole('heading', { name: 'レモラ' })).toBeTruthy();
+      expect(container.querySelector('[data-testid="sprite"]')).toBeTruthy();
+      expect(container.querySelector('textarea')).toBeNull();
+      expect(queryByRole('link', { name: '設定' })).toBeNull();
+      expect(getByRole('button', { name: '情報' })).toBeTruthy();
+      // Info and fullscreen live inside the collapsible button panel.
+      const info = getByRole('button', { name: '情報' });
+      const fullscreen = getByRole('button', { name: '全画面表示' });
+      const panel = info.closest('div')?.parentElement;
+      expect(panel?.contains(fullscreen)).toBe(true);
+      const collapse = getByRole('button', { name: 'ボタンを隠す' });
+      fireEvent.click(collapse);
+      expect(panel?.className).toContain('max-sm:hidden');
+      fireEvent.click(getByRole('button', { name: 'ボタンを表示' }));
+      expect(panel?.className).not.toContain('max-sm:hidden');
+
+      fireEvent.click(getByRole('button', { name: '立ち絵だけを表示' }));
+      expect(container.querySelector('textarea')).toBeTruthy();
+      expect(getByRole('link', { name: '設定' })).toBeTruthy();
+      expect(getByRole('button', { name: '立ち絵だけを表示' })).toBeTruthy();
+    });
+
+    it('shows the sprite in the view even when it is hidden in the chat layout', () => {
+      const { container, getByRole } = renderPage();
+      const section = () => container.querySelector('[data-testid="sprite"]')?.closest('section');
+      fireEvent.click(getByRole('button', { name: '立ち絵を隠す' }));
+      expect(section()?.className).toContain('max-md:hidden');
+      fireEvent.click(getByRole('button', { name: '立ち絵だけを表示' }));
+      expect(section()?.className).not.toContain('max-md:hidden');
     });
   });
 
