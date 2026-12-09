@@ -3,16 +3,30 @@ import { toDisplayMessages } from './messages';
 import type { HistoryMessage } from '../types/chat';
 
 const frontStageRecord = {
-  keywords: ['京都'],
-  reminds: false,
-  emotion: {
-    primary: 'happy',
-    intensity: 0.8,
-    secondary: null,
-    secondary_intensity: 0,
-    mood: '嬉しい',
+  version: 2,
+  agent: {
+    searches: [{ terms: ['京都'], pointing: false, result: 'no_hit' as const }],
+    disclosed: [],
+    recalled_ids: [],
+    restored_ids: [],
+    created_ids: [],
+    notification_terms: [],
+    ask_back_ids: [],
   },
-  affinity: { delta: 2, reason: '親切な会話' },
+  emotion: {
+    emotion: {
+      primary: 'happy' as const,
+      intensity: 0.8,
+      secondary: null,
+      secondary_intensity: 0,
+      mood: '嬉しい',
+    },
+    affinity: { delta: 2, reason: '親切な会話' },
+  },
+  emotion_applied: true,
+  delivered: [{ id: 82, delivery: 'hit' as const }],
+  ask_back_ids: [],
+  notification_terms: [],
 };
 
 function message(overrides: Partial<HistoryMessage>): HistoryMessage {
@@ -117,19 +131,28 @@ describe('toDisplayMessages', () => {
       message({
         id: 1,
         role: 'user',
-        content: '質問',
-        metadata: { front_stage: frontStageRecord },
+        content: '壊れた記録',
+        metadata: {
+          front_stage: {
+            keywords: ['京都'],
+            reminds: false,
+            emotion: frontStageRecord.emotion.emotion,
+            affinity: frontStageRecord.emotion.affinity,
+          },
+        },
       }),
       message({
         id: 2,
         role: 'user',
-        content: '壊れた記録',
-        metadata: { front_stage: { keywords: '京都' } },
+        content: '質問',
+        metadata: { front_stage: frontStageRecord },
       }),
     ]);
-    expect(visible[0]?.frontStage?.keywords).toEqual(['京都']);
-    expect(visible[0]?.frontStage?.affinity.delta).toBe(2);
-    expect(visible[1]?.frontStage).toBeUndefined();
+    expect(visible[0]?.frontStage).toBeUndefined();
+    expect(visible[1]?.dangling).toBe(true);
+    expect(visible[1]?.frontStage?.agent.searches[0]?.terms).toEqual(['京都']);
+    expect(visible[1]?.frontStage?.emotion?.affinity.delta).toBe(2);
+    expect(visible[1]?.frontStage?.emotion_applied).toBe(true);
   });
 
   it('extracts the pipeline records from assistant history metadata', () => {

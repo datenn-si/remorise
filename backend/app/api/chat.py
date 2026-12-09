@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from openai import APIConnectionError, APIStatusError, APITimeoutError, AsyncOpenAI
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.config import Settings
 from app.database.models import Memory, Message, Summary, UserProfile
@@ -223,6 +224,9 @@ async def _run_emotion_stage(
         **(user_message.metadata_json or {}),
         FRONT_STAGE_METADATA_KEY: record,
     }
+    # The assigned dict holds the same record object already stored on
+    # the message, so SQLAlchemy sees no change unless the column is flagged.
+    flag_modified(user_message, "metadata_json")
     await session.commit()
     payload = CharacterStateResponse.model_validate(applied).model_dump(mode="json")
     return analysis, applied, payload

@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app.api import chat
 from app.config import Settings
-from app.database.models import CharacterState, StateHistory
+from app.database.models import CharacterState, Message, StateHistory
 from app.main import create_app
 from app.schemas.state import StateAnalysis
 from app.services.memory_agent import AgentResult
@@ -174,3 +174,38 @@ async def test_resend_without_a_dangling_turn_is_a_conflict(
             resent = await client.post("/api/chat/resend")
             assert resent.status_code == 409
             assert resent.json()["detail"]["code"] == "no_dangling_turn"
+
+
+@pytest.mark.asyncio
+async def test_successful_turn_persists_the_applied_emotion_on_the_front_stage_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    analysis = make_analysis(delta=3)
+
+    async def fake_agent(*args: object, **kwargs: object) -> AgentResult:
+        settings = kwargs.get("settings") or args[2]
+        return AgentResult(
+            ctx=TurnContext(settings=settings, source_date=kwargs.get("source_date"))
+        )
+
+    async def fake_emotion(*args: object, **kwargs: object) -> StateAnalysis:
+        return analysis
+
+    monkeypatch.setattr(chat, "run_memory_agent", fake_agent)
+    monkeypatch.setattr(chat, "analyze_emotion", fake_emotion)
+    monkeypatch.setattr(chat, "start_completion", ok_completion)
+    app = make_app(tmp_path, "front-stage-emotion.db")
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            sent = await client.post("/api/chat", json={"message": "こんにちは"})
+            assert sent.status_code == 200
+        async with app.state.session_factory() as session:
+            rows = (await session.scalars(select(Message).order_by(Message.id))).all()
+            assert [row.role for row in rows] == ["user", "assistant"]
+            metadata = rows[0].metadata_json
+            assert metadata is not None
+            record = metadata[chat.FRONT_STAGE_METADATA_KEY]
+            assert record["emotion_applied"] is True
+            assert record["emotion"] == analysis.model_dump(mode="json")
