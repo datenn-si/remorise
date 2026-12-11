@@ -199,6 +199,7 @@ class FakeImage {
   onerror: (() => void) | null = null;
   private srcValue = '';
   static instances: FakeImage[] = [];
+  static held = new Set<string>();
   static failing = new Set<string>();
 
   constructor() {
@@ -209,13 +210,20 @@ class FakeImage {
     this.srcValue = value;
     if (FakeImage.failing.has(value)) {
       queueMicrotask(() => this.onerror?.());
-    } else {
+    } else if (!FakeImage.held.has(value)) {
       queueMicrotask(() => this.onload?.());
     }
   }
 
   get src() {
     return this.srcValue;
+  }
+
+  static release(url: string) {
+    FakeImage.held.delete(url);
+    for (const image of FakeImage.instances) {
+      if (image.src === url) image.onload?.();
+    }
   }
 }
 
@@ -229,7 +237,7 @@ function spriteWithPoseLayer(root: string, path: string): SpriteConfig {
   };
 }
 
-describe('CharacterSprite delayed retry', () => {
+describe('CharacterSprite image loading', () => {
   const originalGetContext = HTMLCanvasElement.prototype.getContext;
   const drawImage = vi.fn();
 
@@ -238,6 +246,7 @@ describe('CharacterSprite delayed retry', () => {
     vi.stubGlobal('IntersectionObserver', NoopObserver);
     vi.stubGlobal('Image', FakeImage);
     FakeImage.instances = [];
+    FakeImage.held = new Set();
     FakeImage.failing = new Set();
     drawImage.mockClear();
     HTMLCanvasElement.prototype.getContext = function (type: string) {
@@ -254,6 +263,25 @@ describe('CharacterSprite delayed retry', () => {
     vi.unstubAllGlobals();
   });
 
+  it('composites the new sprite from its own images after a swap', async () => {
+    const spriteA = spriteWithPoseLayer('/a', 'body.png');
+    const spriteB = spriteWithPoseLayer('/b', 'body.png');
+    FakeImage.held.add('/b/body.png');
+    const { rerender } = render(<CharacterSprite {...baseProps} sprite={spriteA} />);
+    await act(async () => {});
+    expect(drawImage).toHaveBeenCalled();
+    const drawnForA = drawImage.mock.calls.map((call) => (call[0] as FakeImage).src);
+    expect(drawnForA).toContain('/a/body.png');
+    drawImage.mockClear();
+
+    rerender(<CharacterSprite {...baseProps} sprite={spriteB} />);
+    await act(async () => {});
+
+    FakeImage.release('/b/body.png');
+    await act(async () => {});
+    const drawnForB = drawImage.mock.calls.map((call) => (call[0] as FakeImage).src);
+    expect(drawnForB).toContain('/b/body.png');
+  });
   it('draws a layer recovered by the later sweep', async () => {
     vi.useFakeTimers();
     const sprite = spriteWithPoseLayer('/a', 'body.png');
