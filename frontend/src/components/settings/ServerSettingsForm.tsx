@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { errorText } from '../../lib/errors';
 import { fieldClass, primaryButtonClass } from '../../lib/ui';
+import { getCharacterLayers } from '../../services/character';
 import { getServerSettings, updateServerSettings } from '../../services/settings';
 import type {
   OperationalField,
@@ -189,7 +190,7 @@ const GROUPS: { title: string; fields: FieldDef[]; gateKey?: OperationalField }[
     ],
   },
   {
-    title: '立ち絵モーション',
+    title: 'モーション',
     gateKey: 'sprite_motion_enabled',
     fields: [
       { key: 'sprite_motion_enabled', label: 'モーションを有効にする', kind: 'checkbox' },
@@ -281,6 +282,7 @@ export function ServerSettingsForm() {
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   const [enabled, setEnabled] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
+  const [vrmAvailable, setVrmAvailable] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -301,6 +303,17 @@ export function ServerSettingsForm() {
       });
     return () => controller.abort();
   }, [applyLoaded]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getCharacterLayers(controller.signal)
+      .then((layers) => setVrmAvailable(Boolean(layers.vrm_available)))
+      .catch(() => {
+        // Overscan stays visible when the figure kind is unknown:
+        // hiding a live setting is worse than showing a dead one.
+      });
+    return () => controller.abort();
+  }, []);
 
   const buildPatch = (): OperationalSettingsUpdate | null => {
     if (!values) return null;
@@ -397,6 +410,10 @@ export function ServerSettingsForm() {
           <legend className="text-sm font-semibold text-ink">{group.title}</legend>
           <div className="mt-2 grid max-w-md gap-3">
             {group.fields.map((field) => {
+              // Overscan covers the sprite composite's edges; a
+              // VRM model has no such edge, so the field would be
+              // a dead control for a model character.
+              if (vrmAvailable && field.key === 'sprite_motion_overscan') return null;
               // A field switched off by a checkbox (its own, for the
               // optional sampling fields, or its group's gate) is not
               // in effect: its input reads as inactive, desaturated

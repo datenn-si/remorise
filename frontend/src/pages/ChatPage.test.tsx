@@ -29,6 +29,10 @@ vi.mock('../components/character/CharacterSprite', async () => {
   const { createElement } = await import('react');
   return { CharacterSprite: () => createElement('div', { 'data-testid': 'sprite' }) };
 });
+vi.mock('../components/character/CharacterVrm', async () => {
+  const { createElement } = await import('react');
+  return { CharacterVrm: () => createElement('div', { 'data-testid': 'vrm' }) };
+});
 
 beforeAll(() => {
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -150,6 +154,17 @@ afterEach(() => {
 });
 
 describe('ChatPage sprite/message overlap', () => {
+  it('shows the VRM model instead of the sprite when the character has one', () => {
+    const character = vi.mocked(useCharacter)();
+    vi.mocked(useCharacter).mockReturnValue({
+      ...character,
+      layers: { ...DEFAULT_SPRITE, available: false, vrm_available: true },
+    });
+    const { getByTestId, queryByTestId } = renderPage();
+    expect(getByTestId('vrm')).toBeTruthy();
+    expect(queryByTestId('sprite')).toBeNull();
+  });
+
   it('hands the message background opacity to the layout as its own variable', () => {
     const { container } = renderPage();
     const main = mainElement(container);

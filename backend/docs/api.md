@@ -26,6 +26,7 @@ API は FastAPI で提供されます。
 | GET      | `/api/character/layers`              | 立ち絵のレイヤー設定を返す                     |
 | GET      | `/api/character/terms`               | キャラクターの利用規約を返す                   |
 | GET      | `/api/character/assets/{asset_path}` | 立ち絵の画像を返す                             |
+| GET      | `/api/character/model.vrm`           | キャラクターの VRM モデルを返す                |
 | GET      | `/api/character/state`               | 現在のキャラクター状態を返す                   |
 | PATCH    | `/api/character/state`               | キャラクター状態を更新する                     |
 | GET      | `/api/memories`                      | 記憶を1ページ返す                              |
@@ -376,16 +377,18 @@ API キーの値自体は返されず、データベース URL は公開され�
 ### `GET /api/character/layers`
 
 選択されたキャラクターのレイヤー設定を返します。
-バックエンドは、実行時の画像リクエスト用に `root` を `/api/character/assets` に設定し、`available` を追加します。
+バックエンドは、実行時の画像リクエスト用に `root` を `/api/character/assets` に設定し、`available`、`vrm_available`、`vrm` を追加します。
 
 背景透過をさせる兼ね合いで、レイヤー画像には PNG のみを使用できます。
 
 `available` が数える参照は、パスが `.png` で終わるものだけです。
 
-| 項目        | 内容                                                                                              |
-| ----------- | ------------------------------------------------------------------------------------------------- |
-| `root`      | `/api/character/assets`（実行時の画像リクエスト用）                                               |
-| `available` | 定義が参照する PNG（`.png` で終わるパス）のいずれかが実際に存在するかどうか。PNG 以外は数えません |
+| 項目            | 内容                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------- |
+| `root`          | `/api/character/assets`（実行時の画像リクエスト用）                                                           |
+| `available`     | 定義が参照する PNG（`.png` で終わるパス）のいずれかが実際に存在するかどうか。PNG 以外は数えません             |
+| `vrm_available` | キャラクターのフォルダに `model.vrm` があるかどうか。ある場合、チャットでは立ち絵の代わりにモデルを表示します |
+| `vrm`           | キャラクターのフォルダの `vrm.json`（感情→表情の対応付け）の内容。無い、または読めない場合は空オブジェクト    |
 
 立ち絵のないキャラクター（`available: false`）は、チャットに立ち絵エリアを表示せず、立ち絵デバッグページも開けません。
 
@@ -406,6 +409,11 @@ API キーの値自体は返されず、データベース URL は公開され�
 選択されたキャラクターの `layers/` ディレクトリから画像を返します。
 
 存在しないパスや、ディレクトリ外のパスは `404 character_asset_not_found` を返します。
+
+### `GET /api/character/model.vrm`
+
+選択されたキャラクターのフォルダにある `model.vrm` を返します。
+無い場合は `404 character_model_not_found` を返します。
 
 ### `GET /api/character/state`
 
