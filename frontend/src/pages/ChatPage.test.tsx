@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { ChatPage } from './ChatPage';
 import { useCharacter } from '../hooks/useCharacter';
 import { useChat } from '../hooks/useChat';
+import { useFullscreen } from '../hooks/useFullscreen';
 import { useInferenceStatus } from '../hooks/useInferenceStatus';
 import { getPreferences, setPreferences } from '../lib/preferences';
 import { DEFAULT_SPRITE } from '../lib/spriteLayers';
@@ -18,7 +19,7 @@ vi.mock('../hooks/useInferenceStatus', () => ({
   useInferenceStatus: vi.fn(() => ({ status: null, online: true })),
 }));
 vi.mock('../hooks/useFullscreen', () => ({
-  useFullscreen: () => ({ supported: false, fullscreen: false, toggle: () => {} }),
+  useFullscreen: vi.fn(() => ({ supported: false, fullscreen: false, toggle: () => {} })),
 }));
 vi.mock('../hooks/useViewportShift', () => ({ useViewportShift: () => {} }));
 vi.mock('../services/settings', () => ({
@@ -66,28 +67,31 @@ function mockHooks() {
   );
   vi.mocked(useCharacter).mockReturnValue({
     profile: {
-      name: 'ナギ',
-      profile: '',
-      personality: [],
-      speech_style: '',
-      sentence_endings: '',
-      first_person: '',
-      second_person: '',
-      relationship: '',
-      background: '',
-      gender: '',
-      birthday: '',
-      appearance: '',
-      initial_state: { emotion: 'neutral', intensity: 0.5, mood: '', affinity: 10 },
-      extra_settings: {},
+      name: 'レモラ',
+      profile: 'みんなに人気のケモミミの生えた魚娘。',
+      personality: ['元気ハツラツ', '好奇心旺盛', 'おっちょこちょい'],
+      speech_style:
+        '元気で勢いがある。伸ばし棒（ー）を多用する。ついついいらないことまで口走ってしまう。',
+      sentence_endings: '～だよねー。～だよー。～じゃない？',
+      first_person: 'あたし',
+      second_person: 'あんた',
+      relationship: 'ユーザーのことが気になっているらしい。',
+      background: 'いつも海辺で遊んでいる。魚娘なくせに泳ぐのは苦手だとか。',
+      gender: '女性',
+      birthday: '8月30日',
+      appearance:
+        'ケモミミが生えている。金色を基調に、紫色とピンクがアクセントに入った髪。水色とピンクのグラデーションのかかったエラが顔の左右にある。青色のキラキラした目。紫色のリボンが胸についたマリンセーラー服を着ている。水色の尾びれが生えている。',
+      theme_hue: 314,
+      initial_state: { emotion: 'neutral', intensity: 0, mood: 'neutral', affinity: 50 },
+      extra_settings: { 好きな食べ物: '焼き魚、スイカ', 苦手なこと: '泳ぐこと' },
     },
     state: {
       emotion: 'neutral',
-      intensity: 0.5,
+      intensity: 0,
       secondary_emotion: null,
       secondary_intensity: 0,
-      mood: '',
-      affinity: 10,
+      mood: 'neutral',
+      affinity: 50,
       last_emotion_update: '',
       updated_at: '',
     },
@@ -141,6 +145,11 @@ beforeEach(() => {
   localStorage.clear();
   setPreferences({ debug: false, spriteOverlap: null, spriteFade: 50, foregroundOpacity: 100 });
   vi.mocked(useInferenceStatus).mockReturnValue({ status: null, online: true });
+  vi.mocked(useFullscreen).mockReturnValue({
+    supported: false,
+    fullscreen: false,
+    toggle: () => {},
+  });
   mockHooks();
 });
 
@@ -250,6 +259,91 @@ describe('ChatPage sprite/message overlap', () => {
       await act(async () => {});
       expect(vi.mocked(listDebugJobs)).toHaveBeenCalledTimes(2);
       expect(vi.mocked(getDebugSummaries)).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('ChatPage message hiding', () => {
+    const send = vi.fn().mockResolvedValue('sent');
+
+    beforeEach(() => {
+      send.mockClear();
+      vi.mocked(useChat).mockReturnValue({
+        messages: [{ id: '1', role: 'user', content: 'こんにちは' }],
+        phase: 'idle',
+        toolName: null,
+        banner: null,
+        loadingHistory: false,
+        hasMoreHistory: false,
+        loadingOlderHistory: false,
+        loadOlderHistory: vi.fn(),
+        trace: null,
+        send,
+        resend: vi.fn(),
+        reloadHistory: vi.fn(),
+        dismissBanner: vi.fn(),
+      } as unknown as ReturnType<typeof useChat>);
+    });
+
+    it('picks sprite with messages, sprite only, and no sprite from a pulldown', () => {
+      const { container, getByRole, getByText, queryByRole } = renderPage();
+      const spriteSection = () =>
+        container.querySelector('[data-testid="sprite"]')?.closest('section');
+      const chatSection = () => container.querySelector('textarea')?.closest('section');
+      const openMenu = () => fireEvent.click(getByRole('button', { name: '立ち絵の表示切り替え' }));
+      expect(getByText('こんにちは').closest('.hidden')).toBeNull();
+      expect(spriteSection()?.className).not.toContain('max-md:hidden');
+      expect(chatSection()?.className).toContain('sprite-fg-fade');
+      expect(queryByRole('menu')).toBeNull();
+
+      openMenu();
+      expect(getByRole('menuitemradio', { name: '立ち絵あり' }).getAttribute('aria-checked')).toBe(
+        'true',
+      );
+      fireEvent.click(getByRole('menuitemradio', { name: '立ち絵のみ' }));
+      expect(queryByRole('menu')).toBeNull();
+      // Hidden with CSS, not unmounted, so the scroll position survives.
+      expect(getByText('こんにちは').closest('.hidden')).toBeTruthy();
+      expect(spriteSection()?.className).not.toContain('max-md:hidden');
+      // No fade background over the sprite while messages are hidden.
+      expect(chatSection()?.className).not.toContain('sprite-fg-fade');
+      expect(container.querySelector('textarea')).toBeTruthy();
+      expect(getByRole('button', { name: 'チャットの高さを調整' })).toBeTruthy();
+      expect(getByRole('button', { name: '情報' })).toBeTruthy();
+      expect(getByRole('link', { name: '設定' })).toBeTruthy();
+
+      openMenu();
+      fireEvent.click(getByRole('menuitemradio', { name: '立ち絵なし' }));
+      expect(spriteSection()?.className).toContain('max-md:hidden');
+      expect(getByText('こんにちは').closest('.hidden')).toBeNull();
+
+      openMenu();
+      fireEvent.click(getByRole('menuitemradio', { name: '立ち絵あり' }));
+      expect(spriteSection()?.className).not.toContain('max-md:hidden');
+      expect(getByText('こんにちは').closest('.hidden')).toBeNull();
+      expect(chatSection()?.className).toContain('sprite-fg-fade');
+    });
+
+    it('closes the pulldown on an outside tap', () => {
+      const { getByRole, queryByRole } = renderPage();
+      fireEvent.click(getByRole('button', { name: '立ち絵の表示切り替え' }));
+      expect(getByRole('menu')).toBeTruthy();
+      fireEvent.pointerDown(document.body);
+      expect(queryByRole('menu')).toBeNull();
+    });
+
+    it('brings the messages back when a message is sent', async () => {
+      const { container, getByRole, getByText } = renderPage();
+      fireEvent.click(getByRole('button', { name: '立ち絵の表示切り替え' }));
+      fireEvent.click(getByRole('menuitemradio', { name: '立ち絵のみ' }));
+      expect(getByText('こんにちは').closest('.hidden')).toBeTruthy();
+
+      const textarea = container.querySelector('textarea');
+      expect(textarea).toBeTruthy();
+      fireEvent.change(textarea as HTMLTextAreaElement, { target: { value: 'やっほー' } });
+      fireEvent.click(getByRole('button', { name: '送信' }));
+      await act(async () => {});
+      expect(send).toHaveBeenCalledWith('やっほー');
+      expect(getByText('こんにちは').closest('.hidden')).toBeNull();
     });
   });
 
