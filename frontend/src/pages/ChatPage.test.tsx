@@ -9,6 +9,9 @@ import { useInferenceStatus } from '../hooks/useInferenceStatus';
 import { getPreferences, setPreferences } from '../lib/preferences';
 import { DEFAULT_SPRITE } from '../lib/spriteLayers';
 import { getServerSettings } from '../services/settings';
+import { getDebugSummaries, listDebugJobs } from '../services/debug';
+import type { InferenceStatus } from '../types/chat';
+import { emptyTrace } from '../lib/chatState';
 
 vi.mock('../hooks/useCharacter', () => ({ useCharacter: vi.fn() }));
 vi.mock('../hooks/useChat', () => ({ useChat: vi.fn() }));
@@ -214,6 +217,48 @@ describe('ChatPage sprite/message overlap', () => {
       });
       expect(getByRole('alert').textContent).toContain('バックエンドに接続できません。');
       expect(getByRole('button', { name: '再試行' })).toBeTruthy();
+    });
+  });
+
+  describe('ChatPage debug timeline refresh', () => {
+    it('refetches the debug lists when background work settles', async () => {
+      setPreferences({ debug: true });
+      const chat = vi.mocked(useChat)(() => {});
+      vi.mocked(useChat).mockReturnValue({ ...chat, trace: emptyTrace });
+      vi.mocked(listDebugJobs).mockClear();
+      vi.mocked(getDebugSummaries).mockClear();
+      let status: InferenceStatus | null = null;
+      vi.mocked(useInferenceStatus).mockImplementation(() => ({ status, online: true }));
+      const page = () => (
+        <MemoryRouter>
+          <ChatPage />
+        </MemoryRouter>
+      );
+      const { rerender } = render(page());
+      await act(async () => {});
+      expect(vi.mocked(listDebugJobs)).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(getDebugSummaries)).toHaveBeenCalledTimes(1);
+
+      status = {
+        active: 'background',
+        background_kind: 'summary',
+        foreground_waiting: false,
+        foreground_phase: null,
+      };
+      rerender(page());
+      await act(async () => {});
+      expect(vi.mocked(listDebugJobs)).toHaveBeenCalledTimes(1);
+
+      status = {
+        active: null,
+        background_kind: null,
+        foreground_waiting: false,
+        foreground_phase: null,
+      };
+      rerender(page());
+      await act(async () => {});
+      expect(vi.mocked(listDebugJobs)).toHaveBeenCalledTimes(2);
+      expect(vi.mocked(getDebugSummaries)).toHaveBeenCalledTimes(2);
     });
   });
 
