@@ -200,6 +200,7 @@ class FakeImage {
   private srcValue = '';
   static instances: FakeImage[] = [];
   static held = new Set<string>();
+  static failing = new Set<string>();
 
   constructor() {
     FakeImage.instances.push(this);
@@ -207,7 +208,9 @@ class FakeImage {
 
   set src(value: string) {
     this.srcValue = value;
-    if (!FakeImage.held.has(value)) {
+    if (FakeImage.failing.has(value)) {
+      queueMicrotask(() => this.onerror?.());
+    } else if (!FakeImage.held.has(value)) {
       queueMicrotask(() => this.onload?.());
     }
   }
@@ -234,7 +237,7 @@ function spriteWithPoseLayer(root: string, path: string): SpriteConfig {
   };
 }
 
-describe('CharacterSprite sprite swap', () => {
+describe('CharacterSprite image loading', () => {
   const originalGetContext = HTMLCanvasElement.prototype.getContext;
   const drawImage = vi.fn();
 
@@ -244,6 +247,7 @@ describe('CharacterSprite sprite swap', () => {
     vi.stubGlobal('Image', FakeImage);
     FakeImage.instances = [];
     FakeImage.held = new Set();
+    FakeImage.failing = new Set();
     drawImage.mockClear();
     HTMLCanvasElement.prototype.getContext = function (type: string) {
       if (type === 'webgl') return createFakeGl();
@@ -277,5 +281,27 @@ describe('CharacterSprite sprite swap', () => {
     await act(async () => {});
     const drawnForB = drawImage.mock.calls.map((call) => (call[0] as FakeImage).src);
     expect(drawnForB).toContain('/b/body.png');
+  });
+  it('draws a layer recovered by the later sweep', async () => {
+    vi.useFakeTimers();
+    const sprite = spriteWithPoseLayer('/a', 'body.png');
+    FakeImage.failing.add('/a/body.png');
+    render(<CharacterSprite {...baseProps} sprite={sprite} />);
+    await act(async () => {});
+    // The initial load retries (1s, then 3s) and gives up, so the
+    // first composite is built without the layer.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(drawImage).not.toHaveBeenCalled();
+
+    FakeImage.failing.delete('/a/body.png');
+    // The recovery sweep runs 15s after the initial load settled.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_000);
+    });
+    const drawn = drawImage.mock.calls.map((call) => (call[0] as FakeImage).src);
+    expect(drawn).toContain('/a/body.png');
+    vi.useRealTimers();
   });
 });

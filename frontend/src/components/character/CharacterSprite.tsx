@@ -64,6 +64,18 @@ const compositeCache: CompositeCache = { key: '', canvas: null };
 const frontCache: CompositeCache = { key: '', canvas: null };
 const rearCache: CompositeCache = { key: '', canvas: null };
 
+// The cache keys cover only the layer set and the surface scale,
+// so a sheet built while an image was still missing stays in
+// place after that image arrives. The recovery sweep drops every
+// cached sheet when it lands new images, and the next draw
+// recomposites from the full set.
+function invalidateCompositeCaches(): void {
+  for (const cache of [compositeCache, frontCache, rearCache]) {
+    cache.key = '';
+    cache.canvas = null;
+  }
+}
+
 function compositeFor(
   cache: CompositeCache,
   layers: ResolvedLayer[],
@@ -333,6 +345,7 @@ export function CharacterSprite({
           const merged = new Map(images.current);
           recovered.forEach((image, url) => merged.set(url, image));
           images.current = merged;
+          invalidateCompositeCaches();
           onAssetsLoadedRef.current?.(new Set(merged.keys()));
           setAssetsVersion((version) => version + 1);
         });
