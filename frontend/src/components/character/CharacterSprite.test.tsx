@@ -1,6 +1,6 @@
 import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_SPRITE } from '../../lib/spriteLayers';
+import { DEFAULT_SPRITE, type SpriteConfig } from '../../lib/spriteLayers';
 import { DEFAULT_MOTION } from '../../lib/spriteMotion';
 import { CharacterSprite } from './CharacterSprite';
 
@@ -191,5 +191,89 @@ describe('CharacterSprite WebGL availability', () => {
     });
     expect(onRenderUnavailable).not.toHaveBeenCalled();
     expect(container.querySelector('canvas')).not.toBeNull();
+  });
+});
+
+class FakeImage {
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  private srcValue = '';
+  static instances: FakeImage[] = [];
+  static failing = new Set<string>();
+
+  constructor() {
+    FakeImage.instances.push(this);
+  }
+
+  set src(value: string) {
+    this.srcValue = value;
+    if (FakeImage.failing.has(value)) {
+      queueMicrotask(() => this.onerror?.());
+    } else {
+      queueMicrotask(() => this.onload?.());
+    }
+  }
+
+  get src() {
+    return this.srcValue;
+  }
+}
+
+function spriteWithPoseLayer(root: string, path: string): SpriteConfig {
+  return {
+    ...DEFAULT_SPRITE,
+    root,
+    paint: ['pose'],
+    poses: { 'arms-down': [path] },
+    expressions: { normal: { base: null, mouth: [] } },
+  };
+}
+
+describe('CharacterSprite delayed retry', () => {
+  const originalGetContext = HTMLCanvasElement.prototype.getContext;
+  const drawImage = vi.fn();
+
+  beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', NoopObserver);
+    vi.stubGlobal('IntersectionObserver', NoopObserver);
+    vi.stubGlobal('Image', FakeImage);
+    FakeImage.instances = [];
+    FakeImage.failing = new Set();
+    drawImage.mockClear();
+    HTMLCanvasElement.prototype.getContext = function (type: string) {
+      if (type === 'webgl') return createFakeGl();
+      if (type === '2d') {
+        return { setTransform: () => {}, translate: () => {}, scale: () => {}, drawImage };
+      }
+      return null;
+    } as typeof HTMLCanvasElement.prototype.getContext;
+  });
+
+  afterEach(() => {
+    HTMLCanvasElement.prototype.getContext = originalGetContext;
+    vi.unstubAllGlobals();
+  });
+
+  it('draws a layer recovered by the later sweep', async () => {
+    vi.useFakeTimers();
+    const sprite = spriteWithPoseLayer('/a', 'body.png');
+    FakeImage.failing.add('/a/body.png');
+    render(<CharacterSprite {...baseProps} sprite={sprite} />);
+    await act(async () => {});
+    // The initial load retries (1s, then 3s) and gives up, so the
+    // first composite is built without the layer.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(drawImage).not.toHaveBeenCalled();
+
+    FakeImage.failing.delete('/a/body.png');
+    // The recovery sweep runs 15s after the initial load settled.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_000);
+    });
+    const drawn = drawImage.mock.calls.map((call) => (call[0] as FakeImage).src);
+    expect(drawn).toContain('/a/body.png');
+    vi.useRealTimers();
   });
 });
