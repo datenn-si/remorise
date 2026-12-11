@@ -68,9 +68,12 @@ export function ChatPage() {
   // such); normal loads are the active conversation only.
   const chat = useChat(character.setState, restoreDraft, debug);
   const [spriteOn, setSpriteOn] = useState(true);
-  const [spriteView, setSpriteView] = useState(false);
+  const [messagesHidden, setMessagesHidden] = useState(false);
+  const [spriteMenuOpen, setSpriteMenuOpen] = useState(false);
   const [headerButtonsOpen, setHeaderButtonsOpen] = useState(true);
   const buttonStripRef = useRef<HTMLDivElement>(null);
+  const spriteMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const spriteMenuRef = useRef<HTMLDivElement>(null);
   const [stripFade, setStripFade] = useState({ left: false, right: false });
   const updateStripFade = useCallback(() => {
     const strip = buttonStripRef.current;
@@ -230,18 +233,40 @@ export function ChatPage() {
     onForegroundSettled: handleForegroundSettled,
     version: healthVersion,
   });
-  // The sprite view is a mobile layout; a viewport that grows to the
-  // desktop layout leaves it, back to the normal side-by-side page.
+  // Hiding the messages is a mobile layout affordance; a viewport
+  // that grows to the desktop layout brings them back and closes
+  // the sprite menu, whose button only exists below that width.
   useEffect(() => {
-    if (!spriteView || typeof window.matchMedia !== 'function') return;
+    if ((!messagesHidden && !spriteMenuOpen) || typeof window.matchMedia !== 'function') return;
     const query = window.matchMedia('(min-width: 768px)');
     const exit = () => {
-      if (query.matches) setSpriteView(false);
+      if (query.matches) {
+        setMessagesHidden(false);
+        setSpriteMenuOpen(false);
+      }
     };
     exit();
     query.addEventListener('change', exit);
     return () => query.removeEventListener('change', exit);
-  }, [spriteView]);
+  }, [messagesHidden, spriteMenuOpen]);
+  useEffect(() => {
+    if (!spriteMenuOpen) return;
+    const closeOnOutside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (spriteMenuRef.current?.contains(target)) return;
+      if (spriteMenuButtonRef.current?.contains(target)) return;
+      setSpriteMenuOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSpriteMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [spriteMenuOpen]);
   const flags = spriteFlags(chat.phase);
   const backgroundThinking = showsBackgroundThinking(inferenceStatus, chat.phase);
   const remoteSpeaking = showsRemoteSpeaking(inferenceStatus, chat.phase);
@@ -252,6 +277,23 @@ export function ChatPage() {
   const spriteAvailable = character.layers?.available === true;
   const spriteRenderable = spriteAvailable && !spriteGlFailed;
   const showSprite = spriteRenderable && spriteOn;
+  // The mobile layout has three sprite states, picked from a
+  // pulldown on the sprite button: no sprite, sprite with
+  // messages, sprite only. Hiding the messages needs the sprite,
+  // so the states are one choice rather than separate toggles.
+  const spriteMode = !spriteOn ? 'none' : messagesHidden ? 'only' : 'with-messages';
+  const selectSpriteMode = (mode: typeof spriteMode) => {
+    setSpriteOn(mode !== 'none');
+    setMessagesHidden(mode === 'only');
+    setSpriteMenuOpen(false);
+  };
+  const spriteModeOptions = [
+    { mode: 'none', label: '立ち絵なし', icon: 'icon-[mdi--image-off]' },
+    { mode: 'with-messages', label: '立ち絵あり', icon: 'icon-[mdi--image]' },
+    { mode: 'only', label: '立ち絵のみ', icon: 'icon-[mdi--message-off-outline]' },
+  ] as const;
+  const spriteModeIcon =
+    spriteModeOptions.find((option) => option.mode === spriteMode)?.icon ?? 'icon-[mdi--image]';
   const look = appearanceForEmotion(emotion, sprite);
   const name = character.profile?.name ?? 'キャラクター';
   const feeling = emotionLabel(emotion);
@@ -325,6 +367,8 @@ export function ChatPage() {
   const submit = async () => {
     const text = draft;
     if (!text.trim() || locked || online === false) return;
+    // Sending brings the messages back: the reply belongs in view.
+    setMessagesHidden(false);
     setDraft('');
     const result = await chat.send(text);
     if (result === 'restore') setDraft(text);
@@ -387,7 +431,10 @@ export function ChatPage() {
             aria-expanded={headerButtonsOpen}
             aria-label={headerButtonsOpen ? 'ボタンを隠す' : 'ボタンを表示'}
             title={headerButtonsOpen ? 'ボタンを隠す' : 'ボタンを表示'}
-            onClick={() => setHeaderButtonsOpen((open) => !open)}
+            onClick={() => {
+              setHeaderButtonsOpen((open) => !open);
+              setSpriteMenuOpen(false);
+            }}
           >
             <span
               className={`${
@@ -410,22 +457,21 @@ export function ChatPage() {
             onScroll={updateStripFade}
             className="scrollbar-none -mx-1 flex items-center gap-2 overflow-x-auto px-1 py-0.5"
           >
-            {!spriteView && spriteRenderable && (
+            {spriteRenderable && (
               <button
+                ref={spriteMenuButtonRef}
                 type="button"
                 className={`${iconButtonClass} md:hidden`}
-                aria-pressed={spriteOn}
-                aria-label={spriteOn ? '立ち絵を隠す' : '立ち絵を表示'}
-                title={spriteOn ? '立ち絵を隠す' : '立ち絵を表示'}
-                onClick={() => setSpriteOn((shown) => !shown)}
+                aria-haspopup="menu"
+                aria-expanded={spriteMenuOpen}
+                aria-label="立ち絵の表示切り替え"
+                title="立ち絵の表示切り替え"
+                onClick={() => setSpriteMenuOpen((open) => !open)}
               >
-                <span
-                  className={`${spriteOn ? 'icon-[mdi--image-off]' : 'icon-[mdi--image]'} text-xl`}
-                  aria-hidden="true"
-                />
+                <span className={`${spriteModeIcon} text-xl`} aria-hidden="true" />
               </button>
             )}
-            {!spriteView && spriteRenderable && (
+            {spriteRenderable && (
               <button
                 type="button"
                 className={`${iconButtonClass} md:hidden`}
@@ -437,18 +483,6 @@ export function ChatPage() {
                 <span className="icon-[mdi--arrow-up-down] text-xl" aria-hidden="true" />
               </button>
             )}
-            {spriteRenderable && (
-              <button
-                type="button"
-                className={`${iconButtonClass} md:hidden`}
-                aria-pressed={spriteView}
-                aria-label="立ち絵だけを表示"
-                title="立ち絵だけを表示"
-                onClick={() => setSpriteView((view) => !view)}
-              >
-                <span className="icon-[mdi--account] text-xl" aria-hidden="true" />
-              </button>
-            )}
             <button
               type="button"
               className={iconButtonClass}
@@ -458,7 +492,7 @@ export function ChatPage() {
             >
               <span className="icon-[mdi--information] text-xl" aria-hidden="true" />
             </button>
-            {!spriteView && debug && (
+            {debug && (
               <div
                 role="group"
                 aria-label="デバッグ"
@@ -505,21 +539,17 @@ export function ChatPage() {
                 />
               </button>
             )}
-            {!spriteView && (
-              <>
-                <Link
-                  to="/settings/about"
-                  className={iconButtonClass}
-                  aria-label="Remorise について"
-                  title="Remorise について"
-                >
-                  <span className="icon-[mdi--help-circle-outline] text-xl" aria-hidden="true" />
-                </Link>
-                <Link to="/settings" className={iconButtonClass} aria-label="設定" title="設定">
-                  <span className="icon-[mdi--cog] text-xl" aria-hidden="true" />
-                </Link>
-              </>
-            )}
+            <Link
+              to="/settings/about"
+              className={iconButtonClass}
+              aria-label="Remorise について"
+              title="Remorise について"
+            >
+              <span className="icon-[mdi--help-circle-outline] text-xl" aria-hidden="true" />
+            </Link>
+            <Link to="/settings" className={iconButtonClass} aria-label="設定" title="設定">
+              <span className="icon-[mdi--cog] text-xl" aria-hidden="true" />
+            </Link>
           </div>
           {stripFade.left && (
             <div
@@ -532,6 +562,34 @@ export function ChatPage() {
               className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-linear-to-l from-canvas to-transparent"
               aria-hidden="true"
             />
+          )}
+          {spriteMenuOpen && spriteRenderable && (
+            <div
+              ref={spriteMenuRef}
+              role="menu"
+              aria-label="立ち絵の表示"
+              className="absolute top-full left-4 z-40 mt-2 flex flex-col gap-1 rounded-2xl border border-line bg-canvas p-1 shadow-lg sm:left-0"
+            >
+              {spriteModeOptions.map((option) => (
+                <button
+                  key={option.mode}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={spriteMode === option.mode}
+                  className="flex cursor-pointer items-center gap-2 rounded-full px-3 py-2 text-left text-sm text-ink hover:bg-panel-2"
+                  onClick={() => selectSpriteMode(option.mode)}
+                >
+                  <span className={`${option.icon} text-xl`} aria-hidden="true" />
+                  <span className="flex-1">{option.label}</span>
+                  <span
+                    className={`icon-[mdi--check] text-xl ${
+                      spriteMode === option.mode ? '' : 'invisible'
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+              ))}
+            </div>
           )}
         </div>
       </header>
@@ -600,7 +658,7 @@ export function ChatPage() {
           <section
             ref={spriteSectionRef}
             className={`flex w-full shrink-0 flex-col border-line max-md:pointer-events-none md:h-full md:w-fit md:max-w-[min(1024px,calc((var(--app-h,100dvh)-4rem)*1024/1536))] md:border-r ${
-              showSprite || spriteView ? '' : 'max-md:hidden'
+              showSprite ? '' : 'max-md:hidden'
             }`}
           >
             <div className="sprite-art-fade relative mx-auto aspect-1024/1536 w-(--sprite-w) overflow-hidden md:mx-0 md:h-full md:w-auto">
@@ -629,20 +687,26 @@ export function ChatPage() {
             </div>
           </section>
         )}
-        {!spriteView && (
-          <section
-            className={`relative z-10 flex min-h-0 min-w-0 flex-1 flex-col ${
-              showSprite
+        <section
+          className={`relative z-10 flex min-h-0 min-w-0 flex-1 flex-col ${
+            messagesHidden
+              ? // Sprite only: no fade background over the sprite;
+                // the overlap stays so the composer does not move.
+                'max-md:-mt-(--sprite-overlap)'
+              : showSprite
                 ? 'sprite-fg-fade max-md:-mt-(--sprite-overlap) max-md:bg-[linear-gradient(to_bottom,transparent,color-mix(in_oklch,var(--color-panel)_var(--message-bg-opacity),transparent)_min(var(--sprite-overlap),var(--sprite-fade)))] md:bg-panel/35'
                 : 'bg-panel/35'
-            }`}
+          }`}
+        >
+          {/* The foreground opacity covers the reading content only;
+            the composer below stays solid so typing never washes out. */}
+          <div
+            className="relative flex min-h-0 flex-1 flex-col"
+            style={{ opacity: foregroundOpacity / 100 }}
           >
-            {/* The foreground opacity covers the reading content only;
-              the composer below stays solid so typing never washes out. */}
-            <div
-              className="relative flex min-h-0 flex-1 flex-col"
-              style={{ opacity: foregroundOpacity / 100 }}
-            >
+            {/* Hidden with CSS, not unmounted, so the scroll
+              position survives hiding and showing again. */}
+            <div className={messagesHidden ? 'hidden' : 'relative flex min-h-0 flex-1 flex-col'}>
               <MessageList
                 messages={chat.messages}
                 loading={chat.loadingHistory}
@@ -671,16 +735,16 @@ export function ChatPage() {
                 </p>
               ) : null}
             </div>
-            <MessageInput
-              value={draft}
-              locked={locked}
-              offline={online === false}
-              onChange={setDraft}
-              onSend={() => void submit()}
-            />
-          </section>
-        )}
-        {splitAdjusting && showSprite && !spriteView && (
+          </div>
+          <MessageInput
+            value={draft}
+            locked={locked}
+            offline={online === false}
+            onChange={setDraft}
+            onSend={() => void submit()}
+          />
+        </section>
+        {splitAdjusting && showSprite && !messagesHidden && (
           <div
             role="slider"
             tabIndex={0}

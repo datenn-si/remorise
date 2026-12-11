@@ -217,48 +217,88 @@ describe('ChatPage sprite/message overlap', () => {
     });
   });
 
-  describe('ChatPage sprite view', () => {
+  describe('ChatPage message hiding', () => {
+    const send = vi.fn().mockResolvedValue('sent');
+
     beforeEach(() => {
-      vi.mocked(useFullscreen).mockReturnValue({
-        supported: true,
-        fullscreen: false,
-        toggle: vi.fn(),
-      });
+      send.mockClear();
+      vi.mocked(useChat).mockReturnValue({
+        messages: [{ id: '1', role: 'user', content: 'こんにちは' }],
+        phase: 'idle',
+        toolName: null,
+        banner: null,
+        loadingHistory: false,
+        hasMoreHistory: false,
+        loadingOlderHistory: false,
+        loadOlderHistory: vi.fn(),
+        trace: null,
+        send,
+        resend: vi.fn(),
+        reloadHistory: vi.fn(),
+        dismissBanner: vi.fn(),
+      } as unknown as ReturnType<typeof useChat>);
     });
 
-    it('shows only the sprite with a minimal header, and returns with the same button', () => {
-      const { container, getByRole, queryByRole } = renderPage();
-      fireEvent.click(getByRole('button', { name: '立ち絵だけを表示' }));
-      expect(queryByRole('button', { name: '戻る' })).toBeNull();
-      expect(getByRole('heading', { name: 'レモラ' })).toBeTruthy();
-      expect(container.querySelector('[data-testid="sprite"]')).toBeTruthy();
-      expect(container.querySelector('textarea')).toBeNull();
-      expect(queryByRole('link', { name: '設定' })).toBeNull();
-      expect(getByRole('button', { name: '情報' })).toBeTruthy();
-      // Info and fullscreen live inside the collapsible button panel.
-      const info = getByRole('button', { name: '情報' });
-      const fullscreen = getByRole('button', { name: '全画面表示' });
-      const panel = info.closest('div')?.parentElement;
-      expect(panel?.contains(fullscreen)).toBe(true);
-      const collapse = getByRole('button', { name: 'ボタンを隠す' });
-      fireEvent.click(collapse);
-      expect(panel?.className).toContain('max-sm:hidden');
-      fireEvent.click(getByRole('button', { name: 'ボタンを表示' }));
-      expect(panel?.className).not.toContain('max-sm:hidden');
+    it('picks sprite with messages, sprite only, and no sprite from a pulldown', () => {
+      const { container, getByRole, getByText, queryByRole } = renderPage();
+      const spriteSection = () =>
+        container.querySelector('[data-testid="sprite"]')?.closest('section');
+      const chatSection = () => container.querySelector('textarea')?.closest('section');
+      const openMenu = () => fireEvent.click(getByRole('button', { name: '立ち絵の表示切り替え' }));
+      expect(getByText('こんにちは').closest('.hidden')).toBeNull();
+      expect(spriteSection()?.className).not.toContain('max-md:hidden');
+      expect(chatSection()?.className).toContain('sprite-fg-fade');
+      expect(queryByRole('menu')).toBeNull();
 
-      fireEvent.click(getByRole('button', { name: '立ち絵だけを表示' }));
+      openMenu();
+      expect(getByRole('menuitemradio', { name: '立ち絵あり' }).getAttribute('aria-checked')).toBe(
+        'true',
+      );
+      fireEvent.click(getByRole('menuitemradio', { name: '立ち絵のみ' }));
+      expect(queryByRole('menu')).toBeNull();
+      // Hidden with CSS, not unmounted, so the scroll position survives.
+      expect(getByText('こんにちは').closest('.hidden')).toBeTruthy();
+      expect(spriteSection()?.className).not.toContain('max-md:hidden');
+      // No fade background over the sprite while messages are hidden.
+      expect(chatSection()?.className).not.toContain('sprite-fg-fade');
       expect(container.querySelector('textarea')).toBeTruthy();
+      expect(getByRole('button', { name: 'チャットの高さを調整' })).toBeTruthy();
+      expect(getByRole('button', { name: '情報' })).toBeTruthy();
       expect(getByRole('link', { name: '設定' })).toBeTruthy();
-      expect(getByRole('button', { name: '立ち絵だけを表示' })).toBeTruthy();
+
+      openMenu();
+      fireEvent.click(getByRole('menuitemradio', { name: '立ち絵なし' }));
+      expect(spriteSection()?.className).toContain('max-md:hidden');
+      expect(getByText('こんにちは').closest('.hidden')).toBeNull();
+
+      openMenu();
+      fireEvent.click(getByRole('menuitemradio', { name: '立ち絵あり' }));
+      expect(spriteSection()?.className).not.toContain('max-md:hidden');
+      expect(getByText('こんにちは').closest('.hidden')).toBeNull();
+      expect(chatSection()?.className).toContain('sprite-fg-fade');
     });
 
-    it('shows the sprite in the view even when it is hidden in the chat layout', () => {
-      const { container, getByRole } = renderPage();
-      const section = () => container.querySelector('[data-testid="sprite"]')?.closest('section');
-      fireEvent.click(getByRole('button', { name: '立ち絵を隠す' }));
-      expect(section()?.className).toContain('max-md:hidden');
-      fireEvent.click(getByRole('button', { name: '立ち絵だけを表示' }));
-      expect(section()?.className).not.toContain('max-md:hidden');
+    it('closes the pulldown on an outside tap', () => {
+      const { getByRole, queryByRole } = renderPage();
+      fireEvent.click(getByRole('button', { name: '立ち絵の表示切り替え' }));
+      expect(getByRole('menu')).toBeTruthy();
+      fireEvent.pointerDown(document.body);
+      expect(queryByRole('menu')).toBeNull();
+    });
+
+    it('brings the messages back when a message is sent', async () => {
+      const { container, getByRole, getByText } = renderPage();
+      fireEvent.click(getByRole('button', { name: '立ち絵の表示切り替え' }));
+      fireEvent.click(getByRole('menuitemradio', { name: '立ち絵のみ' }));
+      expect(getByText('こんにちは').closest('.hidden')).toBeTruthy();
+
+      const textarea = container.querySelector('textarea');
+      expect(textarea).toBeTruthy();
+      fireEvent.change(textarea as HTMLTextAreaElement, { target: { value: 'やっほー' } });
+      fireEvent.click(getByRole('button', { name: '送信' }));
+      await act(async () => {});
+      expect(send).toHaveBeenCalledWith('やっほー');
+      expect(getByText('こんにちは').closest('.hidden')).toBeNull();
     });
   });
 
