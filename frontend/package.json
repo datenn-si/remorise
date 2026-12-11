@@ -9,8 +9,8 @@
     "preview": "vite preview",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
-    "fmt": "oxfmt && node scripts/fmt-docs.mjs",
-    "fmt:check": "oxfmt --check && node scripts/fmt-docs.mjs --check",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run"
   },
