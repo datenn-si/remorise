@@ -95,6 +95,8 @@
   立ち絵と会話 UI。
 - `backend/`：FastAPI。
   llama.cpp に同梱されている llama-server の OpenAI 互換 API に接続し、SQLite に会話、記憶、状態を保存します。
+- `launcher/`：PySide6 の GUI ランチャー。
+  サーバーの開始・停止と `backend/.env` の編集を行います。
 
 同梱の公式キャラクターは `characters/remora/` にあります。
 自分のキャラクターに差し替えることもできます。
@@ -200,6 +202,16 @@ Copy-Item .env.example .env
 
 ## 起動
 
+### GUI ランチャーから起動する場合（推奨）
+
+Windows は `launcher.bat`、macOS / Linux は `./launcher.sh` を実行してください。
+
+キャラクターの選択、開発／本番の切り替え、`backend/.env` の編集ができます。接続先 URL の接続テストと、取得したモデル名の候補選択もできます。
+
+詳細は [ランチャーの説明](launcher/README.md) を参照してください。
+
+### コマンドで起動する場合
+
 ビルド済みのフロントエンドをバックエンドが配信する単一プロセス構成で起動します。Vite の開発サーバーは使いません。
 
 接続先の LLM サーバーを起動したうえで、展開したフォルダの直下で以下のコマンドを実行します。
@@ -224,7 +236,7 @@ python prod.py [--character <character_id>] [--official-character <character_id>
 
 起動できないときは [トラブルシューティング](docs/troubleshooting.md) を参照してください。
 
-### 他の端末から開く場合（任意）
+## 他の端末から開く場合（任意）
 
 既定では、この PC のローカルホスト（127.0.0.1）にだけ待ち受けるため、他の端末からは開けません。
 
