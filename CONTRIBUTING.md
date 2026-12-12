@@ -20,7 +20,9 @@ Remorise へのコントリビューションを歓迎します。
 - pnpm 12
 - Python 3.11+
 - [uv](https://docs.astral.sh/uv/)
-- OpenAI 互換 API を持つ LLM サーバー
+- llama.cpp に同梱の llama-server
+
+対応する LLM プロバイダは llama.cpp のみで、その他は動作保証・サポートの対象外です。
 
 ### リポジトリのクローンと依存関係のセットアップ
 
@@ -69,14 +71,28 @@ pnpm fmt:check
 pnpm typecheck
 ```
 
-フォーマットを適用する場合は `pnpm fmt`、lint の自動修正は `pnpm lint:fix` を実行してください。`pnpm fmt` はコードとあわせて、リポジトリの Markdown ドキュメントも整形します。
+フォーマットを適用する場合は `pnpm fmt`、lint の自動修正は `pnpm lint:fix` を実行してください。
+`pnpm fmt` はフロントエンドのコードだけを整形し、Markdown ドキュメントは含みません。
 
 フロントエンドの操作詳細は [frontend/README.md](frontend/README.md) を参照してください。
 
+### ドキュメント
+
+Markdown ドキュメント（リポジトリ直下、`docs/`、`backend/`、`backend/docs/`）の整形は、フロントエンドのフォーマットとは分離されています。
+リポジトリ直下から次を実行してください。
+整形には oxfmt を使うため、先に `frontend` で `pnpm install` が必要です。
+
+```bash
+node scripts/fmt-docs.mjs --check
+```
+
+整形を適用する場合は、`--check` を外して実行してください。
+
 ### 推論バックエンド
 
-- 会話の生成には、OpenAI 互換 API を持つ LLM サーバーの別プロセスが必要です（検証は llama.cpp で行っています）。
-  接続先、API キー、モデルは `.env` での指定が必須です（`backend/.env.example` に例があります）。
+- 会話の生成には、llama.cpp の llama-server が必要です。対応する LLM プロバイダは llama.cpp のみで、その他は動作保証・サポートの対象外です。  
+  接続先（`LLM_BASE_URL`）とモデル名は `.env` での指定が必須です（`backend/.env.example` に例があります）。  
+  `LLM_API_KEY` は任意です。サーバー側に手動で API キーを設定した場合のみ必要です。設定していない場合は空のままでよいです。
 - 推論なしでも、バックエンドとフロントエンドのテストは実行できます。
 
 ## 起動
@@ -154,7 +170,7 @@ Pull Request は、基本として1つにつき1つの変更に絞ってくだ�
 手順は次のとおりです。
 
 1. 変更内容を Discussions か Issue で相談するか、小さい変更であれば直接 Pull Request を送ってください。
-2. バックエンドを変更した場合は `uv run pytest` と Ruff のチェック（`uv run ruff check .`、`uv run ruff format --check .`）、フロントエンドを変更した場合は `pnpm test`、`pnpm lint`、`pnpm fmt:check`、`pnpm typecheck` を実行し、すべて通ることを確認してください。
+2. バックエンドを変更した場合は `uv run pytest` と Ruff のチェック（`uv run ruff check .`、`uv run ruff format --check .`）、フロントエンドを変更した場合は `pnpm test`、`pnpm lint`、`pnpm fmt:check`、`pnpm typecheck`、ドキュメントを変更した場合はリポジトリ直下で `node scripts/fmt-docs.mjs --check` を実行し、すべて通ることを確認してください。
 3. API や SSE の契約を変更する場合は、`backend/docs/api.md` と、相手側（フロントエンドの型・パーサ、またはバックエンドのルートとテスト）を同じ変更の中で更新してください。
 4. 感情・好感度・記憶などの永続化される状態はバックエンドが正です。
    フロントエンドで状態を独自に決定する変更は行わないでください。

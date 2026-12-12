@@ -69,8 +69,12 @@ export function ChatPage() {
   // such); normal loads are the active conversation only.
   const chat = useChat(character.setState, restoreDraft, debug);
   const [spriteOn, setSpriteOn] = useState(true);
+  const [messagesHidden, setMessagesHidden] = useState(false);
+  const [spriteMenuOpen, setSpriteMenuOpen] = useState(false);
   const [headerButtonsOpen, setHeaderButtonsOpen] = useState(true);
   const buttonStripRef = useRef<HTMLDivElement>(null);
+  const spriteMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const spriteMenuRef = useRef<HTMLDivElement>(null);
   const [stripFade, setStripFade] = useState({ left: false, right: false });
   const updateStripFade = useCallback(() => {
     const strip = buttonStripRef.current;
@@ -185,11 +189,13 @@ export function ChatPage() {
   const { pathname } = useLocation();
   // Debug mode renders background jobs as rows in the chat timeline,
   // positioned by their recorded timestamps. Refetch when a turn
-  // settles (jobs are registered at turn boundaries); fetch errors are
-  // left to the /pipeline page to surface, the timeline keeps its
-  // last list.
+  // settles (jobs are registered at turn boundaries) and when
+  // background work settles (jobs complete there, after the turn is
+  // already over); fetch errors are left to the /pipeline page to
+  // surface, the timeline keeps its last list.
   const [debugJobs, setDebugJobs] = useState<DebugJob[]>([]);
   const [debugSummaries, setDebugSummaries] = useState<DebugSummary[]>([]);
+  const [debugRefreshTick, setDebugRefreshTick] = useState(0);
   const messageCount = chat.messages.length;
   const phase = chat.phase;
   useEffect(() => {
@@ -213,7 +219,7 @@ export function ChatPage() {
     return () => {
       cancelled = true;
     };
-  }, [debug, phase, messageCount]);
+  }, [debug, phase, messageCount, debugRefreshTick]);
   const reloadHistory = chat.reloadHistory;
   const messagesRef = useRef(chat.messages);
   messagesRef.current = chat.messages;
@@ -230,6 +236,60 @@ export function ChatPage() {
     onForegroundSettled: handleForegroundSettled,
     version: healthVersion,
   });
+  // A background job (for example a summary) completes after the turn
+  // that registered it, when neither the phase nor the message count
+  // changes, so the debug refetch above would never run for its
+  // completion. The inference poll sees the work settle; turn that
+  // transition into a refetch.
+  const backgroundBusyRef = useRef(false);
+  useEffect(() => {
+    const busy =
+      inferenceStatus !== null &&
+      (inferenceStatus.active === 'background' || inferenceStatus.foreground_waiting);
+    if (
+      backgroundBusyRef.current &&
+      inferenceStatus !== null &&
+      inferenceStatus.active === null &&
+      !inferenceStatus.foreground_waiting
+    ) {
+      setDebugRefreshTick((tick) => tick + 1);
+    }
+    backgroundBusyRef.current = busy;
+  }, [inferenceStatus]);
+  // Hiding the messages is a mobile layout affordance; a viewport
+  // that grows to the desktop layout brings them back and closes
+  // the sprite menu, whose button only exists below that width.
+  useEffect(() => {
+    if ((!messagesHidden && !spriteMenuOpen) || typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia('(min-width: 768px)');
+    const exit = () => {
+      if (query.matches) {
+        setMessagesHidden(false);
+        setSpriteMenuOpen(false);
+      }
+    };
+    exit();
+    query.addEventListener('change', exit);
+    return () => query.removeEventListener('change', exit);
+  }, [messagesHidden, spriteMenuOpen]);
+  useEffect(() => {
+    if (!spriteMenuOpen) return;
+    const closeOnOutside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (spriteMenuRef.current?.contains(target)) return;
+      if (spriteMenuButtonRef.current?.contains(target)) return;
+      setSpriteMenuOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSpriteMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [spriteMenuOpen]);
   const flags = spriteFlags(chat.phase);
   const backgroundThinking = showsBackgroundThinking(inferenceStatus, chat.phase);
   const remoteSpeaking = showsRemoteSpeaking(inferenceStatus, chat.phase);
@@ -243,6 +303,23 @@ export function ChatPage() {
   const vrmAvailable = character.layers?.vrm_available === true;
   const figureRenderable = (spriteAvailable || vrmAvailable) && !spriteGlFailed;
   const showFigure = figureRenderable && spriteOn;
+  // The mobile layout has three sprite states, picked from a
+  // pulldown on the sprite button: no sprite, sprite with
+  // messages, sprite only. Hiding the messages needs the sprite,
+  // so the states are one choice rather than separate toggles.
+  const spriteMode = !spriteOn ? 'none' : messagesHidden ? 'only' : 'with-messages';
+  const selectSpriteMode = (mode: typeof spriteMode) => {
+    setSpriteOn(mode !== 'none');
+    setMessagesHidden(mode === 'only');
+    setSpriteMenuOpen(false);
+  };
+  const spriteModeOptions = [
+    { mode: 'none', label: '立ち絵なし', icon: 'icon-[mdi--image-off]' },
+    { mode: 'with-messages', label: '立ち絵あり', icon: 'icon-[mdi--image]' },
+    { mode: 'only', label: '立ち絵のみ', icon: 'icon-[mdi--message-off-outline]' },
+  ] as const;
+  const spriteModeIcon =
+    spriteModeOptions.find((option) => option.mode === spriteMode)?.icon ?? 'icon-[mdi--image]';
   const look = appearanceForEmotion(emotion, sprite);
   const name = character.profile?.name ?? 'キャラクター';
   const feeling = emotionLabel(emotion);
@@ -316,6 +393,8 @@ export function ChatPage() {
   const submit = async () => {
     const text = draft;
     if (!text.trim() || locked || online === false) return;
+    // Sending brings the messages back: the reply belongs in view.
+    setMessagesHidden(false);
     setDraft('');
     const result = await chat.send(text);
     if (result === 'restore') setDraft(text);
@@ -378,7 +457,10 @@ export function ChatPage() {
             aria-expanded={headerButtonsOpen}
             aria-label={headerButtonsOpen ? 'ボタンを隠す' : 'ボタンを表示'}
             title={headerButtonsOpen ? 'ボタンを隠す' : 'ボタンを表示'}
-            onClick={() => setHeaderButtonsOpen((open) => !open)}
+            onClick={() => {
+              setHeaderButtonsOpen((open) => !open);
+              setSpriteMenuOpen(false);
+            }}
           >
             <span
               className={`${
@@ -403,25 +485,16 @@ export function ChatPage() {
           >
             {figureRenderable && (
               <button
+                ref={spriteMenuButtonRef}
                 type="button"
                 className={`${iconButtonClass} md:hidden`}
-                aria-pressed={spriteOn}
-                aria-label={
-                  spriteOn
-                    ? `${vrmAvailable ? 'モデル' : '立ち絵'}を隠す`
-                    : `${vrmAvailable ? 'モデル' : '立ち絵'}を表示`
-                }
-                title={
-                  spriteOn
-                    ? `${vrmAvailable ? 'モデル' : '立ち絵'}を隠す`
-                    : `${vrmAvailable ? 'モデル' : '立ち絵'}を表示`
-                }
-                onClick={() => setSpriteOn((shown) => !shown)}
+                aria-haspopup="menu"
+                aria-expanded={spriteMenuOpen}
+                aria-label={`${vrmAvailable ? 'モデル' : '立ち絵'}の表示切り替え`}
+                title={`${vrmAvailable ? 'モデル' : '立ち絵'}の表示切り替え`}
+                onClick={() => setSpriteMenuOpen((open) => !open)}
               >
-                <span
-                  className={`${spriteOn ? 'icon-[mdi--image-off]' : 'icon-[mdi--image]'} text-xl`}
-                  aria-hidden="true"
-                />
+                <span className={`${spriteModeIcon} text-xl`} aria-hidden="true" />
               </button>
             )}
             {figureRenderable && (
@@ -526,6 +599,34 @@ export function ChatPage() {
               aria-hidden="true"
             />
           )}
+          {spriteMenuOpen && figureRenderable && (
+            <div
+              ref={spriteMenuRef}
+              role="menu"
+              aria-label="立ち絵の表示"
+              className="absolute top-full left-4 z-40 mt-2 flex flex-col gap-1 rounded-2xl border border-line bg-canvas p-1 shadow-lg sm:left-0"
+            >
+              {spriteModeOptions.map((option) => (
+                <button
+                  key={option.mode}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={spriteMode === option.mode}
+                  className="flex cursor-pointer items-center gap-2 rounded-full px-3 py-2 text-left text-sm text-ink hover:bg-panel-2"
+                  onClick={() => selectSpriteMode(option.mode)}
+                >
+                  <span className={`${option.icon} text-xl`} aria-hidden="true" />
+                  <span className="flex-1">{option.label}</span>
+                  <span
+                    className={`icon-[mdi--check] text-xl ${
+                      spriteMode === option.mode ? '' : 'invisible'
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </header>
 
@@ -596,7 +697,7 @@ export function ChatPage() {
         {figureRenderable && (
           <section
             ref={spriteSectionRef}
-            className={`flex w-full shrink-0 flex-col border-line max-md:pointer-events-none md:h-full md:w-fit md:max-w-[min(1024px,calc((var(--app-h,100dvh)-4rem)*1024/1536))] md:border-r ${
+            className={`flex w-full shrink-0 flex-col border-line ${vrmAvailable && messagesHidden ? '' : 'max-md:pointer-events-none'} md:h-full md:w-fit md:max-w-[min(1024px,calc((var(--app-h,100dvh)-4rem)*1024/1536))] md:border-r ${
               showFigure ? '' : 'max-md:hidden'
             }`}
           >
@@ -617,6 +718,7 @@ export function ChatPage() {
                   thinking={flags.isThinking || backgroundThinking}
                   motion={effectiveMotion}
                   config={character.layers?.vrm}
+                  controlsOnMobile={messagesHidden}
                   label={`${name}、${feeling}`}
                   onRenderUnavailable={() => setSpriteGlFailed(true)}
                 />
@@ -643,44 +745,52 @@ export function ChatPage() {
         )}
         <section
           className={`relative z-10 flex min-h-0 min-w-0 flex-1 flex-col ${
-            showFigure
-              ? 'sprite-fg-fade max-md:-mt-(--sprite-overlap) max-md:bg-[linear-gradient(to_bottom,transparent,color-mix(in_oklch,var(--color-panel)_var(--message-bg-opacity),transparent)_min(var(--sprite-overlap),var(--sprite-fade)))] md:bg-panel/35'
-              : 'bg-panel/35'
+            messagesHidden
+              ? // Figure only: no fade background over the figure;
+                // the overlap stays so the composer does not move.
+                'max-md:-mt-(--sprite-overlap)'
+              : showFigure
+                ? 'sprite-fg-fade max-md:-mt-(--sprite-overlap) max-md:bg-[linear-gradient(to_bottom,transparent,color-mix(in_oklch,var(--color-panel)_var(--message-bg-opacity),transparent)_min(var(--sprite-overlap),var(--sprite-fade)))] md:bg-panel/35'
+                : 'bg-panel/35'
           }`}
         >
           {/* The foreground opacity covers the reading content only;
-              the composer below stays solid so typing never washes out. */}
+            the composer below stays solid so typing never washes out. */}
           <div
             className="relative flex min-h-0 flex-1 flex-col"
             style={{ opacity: foregroundOpacity / 100 }}
           >
-            <MessageList
-              messages={chat.messages}
-              loading={chat.loadingHistory}
-              activity={activity}
-              debug={debug}
-              debugExpandDefault={debugExpandDefault}
-              trace={chat.trace}
-              jobs={debug ? debugJobs : undefined}
-              summaries={debug ? debugSummaries : undefined}
-              hasMoreHistory={chat.hasMoreHistory}
-              loadingOlderHistory={chat.loadingOlderHistory}
-              onLoadOlder={() => void chat.loadOlderHistory()}
-              onResend={chat.phase === 'idle' && !chat.loadingHistory ? resendMessage : undefined}
-              topFadeSpacer={showFigure}
-            />
-            {activity ? (
-              // Floats over the foot of the message list: it takes no
-              // layout space, and its background fades from the message
-              // surface at the bottom edge up to transparent, so the
-              // messages underneath show through as it rises.
-              <p
-                aria-live="polite"
-                className="pointer-events-none absolute inset-x-0 bottom-0 bg-[linear-gradient(to_top,color-mix(in_oklch,var(--color-panel)_var(--message-bg-opacity),transparent),transparent)] px-4 pt-10 pb-1 text-sm text-gold-text"
-              >
-                {activity}
-              </p>
-            ) : null}
+            {/* Hidden with CSS, not unmounted, so the scroll
+              position survives hiding and showing again. */}
+            <div className={messagesHidden ? 'hidden' : 'relative flex min-h-0 flex-1 flex-col'}>
+              <MessageList
+                messages={chat.messages}
+                loading={chat.loadingHistory}
+                activity={activity}
+                debug={debug}
+                debugExpandDefault={debugExpandDefault}
+                trace={chat.trace}
+                jobs={debug ? debugJobs : undefined}
+                summaries={debug ? debugSummaries : undefined}
+                hasMoreHistory={chat.hasMoreHistory}
+                loadingOlderHistory={chat.loadingOlderHistory}
+                onLoadOlder={() => void chat.loadOlderHistory()}
+                onResend={chat.phase === 'idle' && !chat.loadingHistory ? resendMessage : undefined}
+                topFadeSpacer={showFigure}
+              />
+              {activity ? (
+                // Floats over the foot of the message list: it takes no
+                // layout space, and its background fades from the message
+                // surface at the bottom edge up to transparent, so the
+                // messages underneath show through as it rises.
+                <p
+                  aria-live="polite"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 bg-[linear-gradient(to_top,color-mix(in_oklch,var(--color-panel)_var(--message-bg-opacity),transparent),transparent)] px-4 pt-10 pb-1 text-sm text-gold-text"
+                >
+                  {activity}
+                </p>
+              ) : null}
+            </div>
           </div>
           <MessageInput
             value={draft}
@@ -690,7 +800,7 @@ export function ChatPage() {
             onSend={() => void submit()}
           />
         </section>
-        {splitAdjusting && showFigure && (
+        {splitAdjusting && showFigure && !messagesHidden && (
           <div
             role="slider"
             tabIndex={0}

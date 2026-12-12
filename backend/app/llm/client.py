@@ -4,11 +4,19 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.config import Settings
 from app.services import raw_log_service
 
+# The OpenAI SDK rejects an empty api_key before any request.
+# llama-server needs a key only when started with --api-key, so an
+# empty setting still has to build a client. The placeholder is given
+# to the SDK only; Settings keeps the empty value so
+# llm_api_key_configured stays false.
+_EMPTY_API_KEY_PLACEHOLDER = "local"
+
 
 def create_llm_client(settings: Settings) -> AsyncOpenAI:
+    api_key = settings.llm_api_key or _EMPTY_API_KEY_PLACEHOLDER
     return AsyncOpenAI(
         base_url=settings.llm_base_url,
-        api_key=settings.llm_api_key,
+        api_key=api_key,
         timeout=settings.llm_timeout_seconds,
     )
 
