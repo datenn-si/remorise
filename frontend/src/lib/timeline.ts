@@ -15,12 +15,13 @@ import type { DebugJob, DebugSummary } from '../types/debug';
  *   assistant reply     (token usage and tool calls ride on the reply
  *                        itself as its generation breakdown)
  *   pipeline block      (one row, only when something actually ran for
- *                        the turn: summary jobs, a created summary)
+ *                        the turn: post_jobs job records)
  *
  * Data sources (all pre-existing records, nothing new is stored):
  * - a turn's assistant message metadata: state_analysis and
- *   memory_search (the front stage's records) and summary. These are
- *   authoritative for a completed turn.
+ *   memory_search (the front stage's records). These are
+ *   authoritative for a completed turn. The reply metadata carries
+ *   no summary creation event; the backend never writes one.
  * - the user message's front_stage record: the same front-stage event
  *   from the other side. Used only when the turn never produced a
  *   reply (dangling), where no assistant-side record exists, so the
@@ -30,23 +31,23 @@ import type { DebugJob, DebugSummary } from '../types/debug';
  *   turn that was current when it was registered. Jobs not tied to
  *   any turn (an idle flush firing between turns, work predating the
  *   visible history) form pipeline blocks at their time position.
- * - summaries appear twice, on purpose, with a division of roles:
- *   the creation event in the creating turn's pipeline block is
- *   metadata only (id, covered range, creation time — no body),
- *   while the summary itself stands as a collapsed row right after
- *   the last message of its covered range, carrying body and
- *   metadata. Summarization decides the model's context only; it
- *   never removes the messages it covers from the history, so the
- *   timeline keeps them and places the summary where its range ends.
- *   When the range's end is not among the loaded messages (an older
- *   page not fetched yet, or rows the display folds away), the row
- *   lands just before the oldest loaded message newer than the
- *   range. Superseded summaries (replaced as the context grew) and
+ * - the pipeline block carries post_jobs job records from the debug
+ *   jobs API (registration and completion events, covered range,
+ *   attempt count, times), not a summary creation event from the
+ *   reply metadata.
+ * - a summary itself stands as a collapsed row right after the last
+ *   message of its covered range, carrying body and metadata.
+ *   Summarization decides the model's context only; it never removes
+ *   the messages it covers from the history, so the timeline keeps
+ *   them and places the summary where its range ends. When the
+ *   range's end is not among the loaded messages (an older page not
+ *   fetched yet, or rows the display folds away), the row lands just
+ *   before the oldest loaded message newer than the range.
+ *   Superseded summaries (replaced as the context grew) and
  *   invalidated ones (their whole range forgotten) stand here too,
  *   marked with their state; neither ever comes back into use.
- *   The set comes from the assistant metadata records joined by id
- *   with the debug history API's summary rows, which carry body,
- *   time, and lifecycle state.
+ *   The set comes from the debug history API's summary rows, which
+ *   carry body, time, and lifecycle state.
  */
 export type FrontStageBlock = {
   analysis: StateAnalysis | null;
