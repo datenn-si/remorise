@@ -31,12 +31,25 @@ function clamped(value: number | undefined, fallback: number, min: number, max: 
   return Math.min(max, Math.max(min, value));
 }
 
+/**
+ * Zoom is relative to the framing's fit distance, so a shared
+ * cap lets the camera enter the model in the tighter framings.
+ * The caps keep the closest distance about the same in every
+ * framing: `upper` fits roughly 0.55 of the height and `face`
+ * 0.32, against the full-height fit `full` zooms from.
+ */
+const ZOOM_MAX: Record<VrmFraming, number> = { full: 4, upper: 2.2, face: 1.4 };
+
+function clampedZoom(framing: VrmFraming, zoom: number | undefined, fallback: number): number {
+  return clamped(zoom, fallback, 0.25, ZOOM_MAX[framing]);
+}
+
 export function resolveVrmView(config?: VrmViewConfig | null): ResolvedVrmView {
   const framing =
     config?.framing === 'upper' || config?.framing === 'face' ? config.framing : 'full';
   return {
     framing,
-    zoom: clamped(config?.zoom, 1, 0.25, 4),
+    zoom: clampedZoom(framing, config?.zoom, 1),
     offsetX: clamped(config?.offset_x, 0, -1, 1),
     offsetY: clamped(config?.offset_y, 0, -1, 1),
     rotationX: clamped(config?.rotation_x, 0, -60, 60),
@@ -146,5 +159,10 @@ export function rotateVrmView(view: ResolvedVrmView, dx: number, dy: number): Re
 
 export function zoomVrmView(view: ResolvedVrmView, factor: number): ResolvedVrmView {
   if (!Number.isFinite(factor) || factor <= 0) return view;
-  return { ...view, zoom: clamped(view.zoom * factor, view.zoom, 0.25, 4) };
+  return { ...view, zoom: clampedZoom(view.framing, view.zoom * factor, view.zoom) };
+}
+
+/** Switch framing, pulling the zoom back inside its cap. */
+export function withVrmFraming(view: ResolvedVrmView, framing: VrmFraming): ResolvedVrmView {
+  return { ...view, framing, zoom: clampedZoom(framing, view.zoom, view.zoom) };
 }

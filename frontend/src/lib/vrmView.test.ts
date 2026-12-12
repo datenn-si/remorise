@@ -4,6 +4,7 @@ import {
   resolveVrmView,
   rotateVrmView,
   vrmCameraFrame,
+  withVrmFraming,
   zoomVrmView,
   type VrmFrameInput,
 } from './vrmView';
@@ -140,5 +141,13 @@ describe('pan, rotate, and zoom', () => {
   it('zoom clamps and ignores a broken factor', () => {
     expect(zoomVrmView(resolveVrmView(), 100).zoom).toBe(4);
     expect(zoomVrmView(resolveVrmView(), Number.NaN).zoom).toBe(1);
+  });
+
+  it('zoom caps tighten with the framing so the camera stays out of the model', () => {
+    expect(zoomVrmView(resolveVrmView({ framing: 'upper' }), 100).zoom).toBe(2.2);
+    expect(zoomVrmView(resolveVrmView({ framing: 'face' }), 100).zoom).toBe(1.4);
+    expect(resolveVrmView({ framing: 'face', zoom: 4 }).zoom).toBe(1.4);
+    expect(withVrmFraming(resolveVrmView({ zoom: 4 }), 'face').zoom).toBe(1.4);
+    expect(withVrmFraming(resolveVrmView({ framing: 'face', zoom: 1.4 }), 'full').zoom).toBe(1.4);
   });
 });

@@ -15,6 +15,7 @@ import {
   resolveVrmView,
   rotateVrmView,
   vrmCameraFrame,
+  withVrmFraming,
   zoomVrmView,
   type ResolvedVrmView,
   type VrmFraming,
@@ -530,7 +531,7 @@ export function CharacterVrm({
         if (controlsActive()) event.preventDefault();
       }}
     >
-      <canvas ref={canvasRef} className="h-full w-full" />
+      <canvas ref={canvasRef} className="sprite-art-fade h-full w-full" />
       {!loaded && (
         <p className="absolute inset-0 flex items-center justify-center text-sm text-muted">
           {loadProgress === null ? '読み込み中…' : `読み込み中… ${Math.round(loadProgress * 100)}%`}
@@ -551,7 +552,7 @@ export function CharacterVrm({
               className={`cursor-pointer rounded-full border border-line px-2 py-1 text-xs ${
                 view.framing === framing ? 'bg-gold/20 text-gold-text' : 'bg-panel/70 text-muted'
               }`}
-              onClick={() => setViewOverride({ ...view, framing })}
+              onClick={() => setViewOverride(withVrmFraming(view, framing))}
             >
               {framingLabel}
             </button>
@@ -562,7 +563,7 @@ export function CharacterVrm({
             title="表示位置をリセット"
             className="flex cursor-pointer items-center rounded-full border border-line bg-panel/70 px-2 py-1 text-muted"
             onClick={() =>
-              setViewOverride({ ...resolveVrmView(config?.view), framing: view.framing })
+              setViewOverride(withVrmFraming(resolveVrmView(config?.view), view.framing))
             }
           >
             <span className="icon-[mdi--restart] text-sm" aria-hidden="true" />

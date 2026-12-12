@@ -701,7 +701,9 @@ export function ChatPage() {
               showFigure ? '' : 'max-md:hidden'
             }`}
           >
-            <div className="sprite-art-fade relative mx-auto aspect-1024/1536 w-(--sprite-w) overflow-hidden md:mx-0 md:h-full md:w-auto">
+            <div
+              className={`${vrmAvailable ? '' : 'sprite-art-fade '}relative mx-auto aspect-1024/1536 w-(--sprite-w) overflow-hidden md:mx-0 md:h-full md:w-auto`}
+            >
               {!inputFocused && (
                 <div
                   className="pointer-events-none absolute inset-x-[18%] bottom-[8%] h-1/2 rounded-full bg-gold/15 blur-3xl"
@@ -748,7 +750,9 @@ export function ChatPage() {
             messagesHidden
               ? // Figure only: no fade background over the figure;
                 // the overlap stays so the composer does not move.
-                'max-md:-mt-(--sprite-overlap)'
+                // Pointer events pass through to the figure except on
+                // the composer, which re-enables them below.
+                'max-md:pointer-events-none max-md:-mt-(--sprite-overlap)'
               : showFigure
                 ? 'sprite-fg-fade max-md:-mt-(--sprite-overlap) max-md:bg-[linear-gradient(to_bottom,transparent,color-mix(in_oklch,var(--color-panel)_var(--message-bg-opacity),transparent)_min(var(--sprite-overlap),var(--sprite-fade)))] md:bg-panel/35'
                 : 'bg-panel/35'
@@ -792,13 +796,15 @@ export function ChatPage() {
               ) : null}
             </div>
           </div>
-          <MessageInput
-            value={draft}
-            locked={locked}
-            offline={online === false}
-            onChange={setDraft}
-            onSend={() => void submit()}
-          />
+          <div className="pointer-events-auto shrink-0">
+            <MessageInput
+              value={draft}
+              locked={locked}
+              offline={online === false}
+              onChange={setDraft}
+              onSend={() => void submit()}
+            />
+          </div>
         </section>
         {splitAdjusting && showFigure && !messagesHidden && (
           <div
