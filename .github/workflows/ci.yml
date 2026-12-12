@@ -54,3 +54,16 @@ jobs:
       - run: pnpm install --frozen-lockfile
         working-directory: frontend
       - run: node scripts/fmt-docs.mjs --check
+
+  launcher:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: launcher
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - run: uv sync
+      - run: uv run pytest
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .

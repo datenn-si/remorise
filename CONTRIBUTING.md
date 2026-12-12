@@ -76,6 +76,24 @@ pnpm typecheck
 
 フロントエンドの操作詳細は [frontend/README.md](frontend/README.md) を参照してください。
 
+### ランチャー
+
+- Python と [uv](https://docs.astral.sh/uv/) を使用します。
+- 依存関係のインストールとテストは `launcher/` で行います。依存関係はバックエンドとは分離されています。
+- lint とフォーマットには Ruff を使用します。
+
+```bash
+cd launcher
+uv sync
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+```
+
+フォーマットを適用する場合は `uv run ruff format .` を実行してください。
+
+ランチャーの操作詳細は [launcher/README.md](launcher/README.md) を参照してください。
+
 ### ドキュメント
 
 Markdown ドキュメント（リポジトリ直下、`docs/`、`backend/`、`backend/docs/`）の整形は、フロントエンドのフォーマットとは分離されています。
@@ -170,7 +188,7 @@ Pull Request は、基本として1つにつき1つの変更に絞ってくだ�
 手順は次のとおりです。
 
 1. 変更内容を Discussions か Issue で相談するか、小さい変更であれば直接 Pull Request を送ってください。
-2. バックエンドを変更した場合は `uv run pytest` と Ruff のチェック（`uv run ruff check .`、`uv run ruff format --check .`）、フロントエンドを変更した場合は `pnpm test`、`pnpm lint`、`pnpm fmt:check`、`pnpm typecheck`、ドキュメントを変更した場合はリポジトリ直下で `node scripts/fmt-docs.mjs --check` を実行し、すべて通ることを確認してください。
+2. バックエンドを変更した場合は `uv run pytest` と Ruff のチェック（`uv run ruff check .`、`uv run ruff format --check .`）、フロントエンドを変更した場合は `pnpm test`、`pnpm lint`、`pnpm fmt:check`、`pnpm typecheck`、ランチャーを変更した場合は `launcher/` で `uv run pytest` と Ruff のチェック（`uv run ruff check .`、`uv run ruff format --check .`）、ドキュメントを変更した場合はリポジトリ直下で `node scripts/fmt-docs.mjs --check` を実行し、すべて通ることを確認してください。
 3. API や SSE の契約を変更する場合は、`backend/docs/api.md` と、相手側（フロントエンドの型・パーサ、またはバックエンドのルートとテスト）を同じ変更の中で更新してください。
 4. 感情・好感度・記憶などの永続化される状態はバックエンドが正です。
    フロントエンドで状態を独自に決定する変更は行わないでください。
