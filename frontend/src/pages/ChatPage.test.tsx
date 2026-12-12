@@ -33,6 +33,16 @@ vi.mock('../components/character/CharacterSprite', async () => {
   const { createElement } = await import('react');
   return { CharacterSprite: () => createElement('div', { 'data-testid': 'sprite' }) };
 });
+vi.mock('../components/character/CharacterVrm', async () => {
+  const { createElement } = await import('react');
+  return {
+    CharacterVrm: (props: { controlsOnMobile?: boolean }) =>
+      createElement('div', {
+        'data-testid': 'vrm',
+        'data-controls-on-mobile': String(props.controlsOnMobile === true),
+      }),
+  };
+});
 
 beforeAll(() => {
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -162,6 +172,33 @@ afterEach(() => {
 });
 
 describe('ChatPage sprite/message overlap', () => {
+  it('shows the VRM model instead of the sprite when the character has one', () => {
+    const character = vi.mocked(useCharacter)();
+    vi.mocked(useCharacter).mockReturnValue({
+      ...character,
+      layers: { ...DEFAULT_SPRITE, available: false, vrm_available: true },
+    });
+    const { getByTestId, queryByTestId } = renderPage();
+    expect(getByTestId('vrm')).toBeTruthy();
+    expect(queryByTestId('sprite')).toBeNull();
+  });
+
+  it('enables mobile camera controls only in the figure-only display', () => {
+    const character = vi.mocked(useCharacter)();
+    vi.mocked(useCharacter).mockReturnValue({
+      ...character,
+      layers: { ...DEFAULT_SPRITE, available: false, vrm_available: true },
+    });
+    const { getByTestId, getByRole } = renderPage();
+    expect(getByTestId('vrm').getAttribute('data-controls-on-mobile')).toBe('false');
+    fireEvent.click(getByRole('button', { name: 'モデルの表示切り替え' }));
+    fireEvent.click(getByRole('menuitemradio', { name: '立ち絵のみ' }));
+    expect(getByTestId('vrm').getAttribute('data-controls-on-mobile')).toBe('true');
+    fireEvent.click(getByRole('button', { name: 'モデルの表示切り替え' }));
+    fireEvent.click(getByRole('menuitemradio', { name: '立ち絵あり' }));
+    expect(getByTestId('vrm').getAttribute('data-controls-on-mobile')).toBe('false');
+  });
+
   it('hands the message background opacity to the layout as its own variable', () => {
     const { container } = renderPage();
     const main = mainElement(container);

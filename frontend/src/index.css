@@ -37,15 +37,17 @@
       black min(var(--sprite-overlap), var(--sprite-fade))
     );
   }
+}
 
-  /* The sprite art dissolves over its last stretch instead of ending
-     on a hard edge: once the message background can be translucent,
-     the cut-off at the bottom of the sprite box would show straight
-     through it. Kept slight — just enough to hide the seam. */
-  .sprite-art-fade {
-    -webkit-mask-image: linear-gradient(to bottom, black 92%, transparent);
-    mask-image: linear-gradient(to bottom, black 92%, transparent);
-  }
+/* The figure art dissolves over its last stretch instead of ending
+   on a hard edge: once the message background can be translucent,
+   the cut-off at the bottom of the figure box would show straight
+   through it. Kept slight — just enough to hide the seam. Applies
+   at every width; the VRM framing buttons sit outside the masked
+   canvas so they stay solid. */
+.sprite-art-fade {
+  -webkit-mask-image: linear-gradient(to bottom, black 92%, transparent);
+  mask-image: linear-gradient(to bottom, black 92%, transparent);
 }
 
 :root {

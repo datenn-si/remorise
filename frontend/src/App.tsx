@@ -28,6 +28,8 @@ const importPipelinePage = () =>
   import('./pages/PipelinePage').then((module) => ({ default: module.PipelinePage }));
 const importSpriteDebugPage = () =>
   import('./pages/SpriteDebugPage').then((module) => ({ default: module.SpriteDebugPage }));
+const importVrmDebugPage = () =>
+  import('./pages/VrmDebugPage').then((module) => ({ default: module.VrmDebugPage }));
 
 const ROUTE_IMPORTERS = [
   importSettingsPage,
@@ -37,6 +39,7 @@ const ROUTE_IMPORTERS = [
   importMemoriesPage,
   importPipelinePage,
   importSpriteDebugPage,
+  importVrmDebugPage,
 ];
 
 // A chunk that fails to download (a flaky phone link at the moment
@@ -77,6 +80,7 @@ const CreditPage = lazyWithRetry(() =>
 const MemoriesPage = lazyWithRetry(importMemoriesPage);
 const PipelinePage = lazyWithRetry(importPipelinePage);
 const SpriteDebugPage = lazyWithRetry(importSpriteDebugPage);
+const VrmDebugPage = lazyWithRetry(importVrmDebugPage);
 
 export function App() {
   useEffect(() => {
@@ -151,6 +155,16 @@ function ChatShell() {
                   </DebugGate>
                 }
               />
+              <Route
+                path="/vrm"
+                element={
+                  <DebugGate>
+                    <VrmGate>
+                      <VrmDebugPage />
+                    </VrmGate>
+                  </DebugGate>
+                }
+              />
             </Routes>
           </RouteErrorBoundary>
         </Suspense>
@@ -174,5 +188,16 @@ function SpriteGate({ children }: { children: ReactNode }) {
   const character = useCharacter();
   if (character.loading) return null;
   if (character.layers?.available !== true) return <Navigate to="/settings" replace />;
+  return children;
+}
+
+/**
+ * The VRM debug page likewise only exists for characters with a
+ * model.vrm in their folder.
+ */
+function VrmGate({ children }: { children: ReactNode }) {
+  const character = useCharacter();
+  if (character.loading) return null;
+  if (character.layers?.vrm_available !== true) return <Navigate to="/settings" replace />;
   return children;
 }

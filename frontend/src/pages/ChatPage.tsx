@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { CharacterSprite } from '../components/character/CharacterSprite';
+import { CharacterVrm } from '../components/character/CharacterVrm';
 import { CharacterStatus } from '../components/character/CharacterStatus';
 import { MessageInput } from '../components/chat/MessageInput';
 import { MessageList } from '../components/chat/MessageList';
@@ -294,11 +295,14 @@ export function ChatPage() {
   const remoteSpeaking = showsRemoteSpeaking(inferenceStatus, chat.phase);
   const emotion = character.state?.emotion;
   const sprite = character.layers ?? DEFAULT_SPRITE;
-  // The backend decides whether the character has any sprite art at
-  // all; without it the chat shows no sprite area (and no placeholder).
+  // The backend decides whether the character has any figure at
+  // all; without one the chat shows no figure area (and no
+  // placeholder). A model.vrm in the character folder replaces the
+  // standing sprite.
   const spriteAvailable = character.layers?.available === true;
-  const spriteRenderable = spriteAvailable && !spriteGlFailed;
-  const showSprite = spriteRenderable && spriteOn;
+  const vrmAvailable = character.layers?.vrm_available === true;
+  const figureRenderable = (spriteAvailable || vrmAvailable) && !spriteGlFailed;
+  const showFigure = figureRenderable && spriteOn;
   // The mobile layout has three sprite states, picked from a
   // pulldown on the sprite button: no sprite, sprite with
   // messages, sprite only. Hiding the messages needs the sprite,
@@ -479,21 +483,21 @@ export function ChatPage() {
             onScroll={updateStripFade}
             className="scrollbar-none -mx-1 flex items-center gap-2 overflow-x-auto px-1 py-0.5"
           >
-            {spriteRenderable && (
+            {figureRenderable && (
               <button
                 ref={spriteMenuButtonRef}
                 type="button"
                 className={`${iconButtonClass} md:hidden`}
                 aria-haspopup="menu"
                 aria-expanded={spriteMenuOpen}
-                aria-label="立ち絵の表示切り替え"
-                title="立ち絵の表示切り替え"
+                aria-label={`${vrmAvailable ? 'モデル' : '立ち絵'}の表示切り替え`}
+                title={`${vrmAvailable ? 'モデル' : '立ち絵'}の表示切り替え`}
                 onClick={() => setSpriteMenuOpen((open) => !open)}
               >
                 <span className={`${spriteModeIcon} text-xl`} aria-hidden="true" />
               </button>
             )}
-            {spriteRenderable && (
+            {figureRenderable && (
               <button
                 type="button"
                 className={`${iconButtonClass} md:hidden`}
@@ -532,6 +536,16 @@ export function ChatPage() {
                     title="立ち絵"
                   >
                     <span className="icon-[mdi--layers] text-xl" aria-hidden="true" />
+                  </Link>
+                )}
+                {vrmAvailable && (
+                  <Link
+                    to="/vrm"
+                    className={iconButtonClass}
+                    aria-label="VRMモデル"
+                    title="VRMモデル"
+                  >
+                    <span className="icon-[mdi--cube-outline] text-xl" aria-hidden="true" />
                   </Link>
                 )}
                 <Link
@@ -585,7 +599,7 @@ export function ChatPage() {
               aria-hidden="true"
             />
           )}
-          {spriteMenuOpen && spriteRenderable && (
+          {spriteMenuOpen && figureRenderable && (
             <div
               ref={spriteMenuRef}
               role="menu"
@@ -648,7 +662,11 @@ export function ChatPage() {
             <div className="pointer-events-auto">
               <Banner
                 tone="error"
-                text="WebGL が利用できないため、立ち絵を表示できません。"
+                text={
+                  vrmAvailable
+                    ? 'モデルを表示できませんでした。'
+                    : 'WebGL が利用できないため、立ち絵を表示できません。'
+                }
                 onDismiss={() => setSpriteGlNoticeDismissed(true)}
               />
             </div>
@@ -676,46 +694,66 @@ export function ChatPage() {
         style={mainStyle}
         className="relative flex min-h-0 flex-1 flex-col [--sprite-overlap:calc(var(--sprite-h)*0.4)] [--sprite-h:calc(var(--sprite-w)*1.5)] [--sprite-w:min(100vw,calc(var(--app-h,100dvh)*0.6))] md:flex-row"
       >
-        {spriteRenderable && (
+        {figureRenderable && (
           <section
             ref={spriteSectionRef}
-            className={`flex w-full shrink-0 flex-col border-line max-md:pointer-events-none md:h-full md:w-fit md:max-w-[min(1024px,calc((var(--app-h,100dvh)-4rem)*1024/1536))] md:border-r ${
-              showSprite ? '' : 'max-md:hidden'
+            className={`flex w-full shrink-0 flex-col border-line ${vrmAvailable && messagesHidden ? '' : 'max-md:pointer-events-none'} md:h-full md:w-fit md:max-w-[min(1024px,calc((var(--app-h,100dvh)-4rem)*1024/1536))] md:border-r ${
+              showFigure ? '' : 'max-md:hidden'
             }`}
           >
-            <div className="sprite-art-fade relative mx-auto aspect-1024/1536 w-(--sprite-w) overflow-hidden md:mx-0 md:h-full md:w-auto">
+            <div
+              className={`${vrmAvailable ? '' : 'sprite-art-fade '}relative mx-auto aspect-1024/1536 w-(--sprite-w) overflow-hidden md:mx-0 md:h-full md:w-auto`}
+            >
               {!inputFocused && (
                 <div
                   className="pointer-events-none absolute inset-x-[18%] bottom-[8%] h-1/2 rounded-full bg-gold/15 blur-3xl"
                   aria-hidden="true"
                 />
               )}
-              <CharacterSprite
-                sprite={sprite}
-                pose={look.pose}
-                expression={look.expression}
-                mark={look.mark}
-                thinking={flags.isThinking || backgroundThinking}
-                extras={look.extras}
-                tears={look.tears}
-                eyes="open"
-                mouth="closed"
-                blinking
-                talking={flags.isSpeaking || remoteSpeaking}
-                motion={effectiveMotion}
-                label={`${name}、${feeling}`}
-                onRenderUnavailable={() => setSpriteGlFailed(true)}
-              />
+              {vrmAvailable ? (
+                <CharacterVrm
+                  emotion={character.state?.emotion}
+                  intensity={character.state?.intensity}
+                  secondaryEmotion={character.state?.secondary_emotion}
+                  secondaryIntensity={character.state?.secondary_intensity}
+                  talking={flags.isSpeaking || remoteSpeaking}
+                  thinking={flags.isThinking || backgroundThinking}
+                  motion={effectiveMotion}
+                  config={character.layers?.vrm}
+                  controlsOnMobile={messagesHidden}
+                  label={`${name}、${feeling}`}
+                  onRenderUnavailable={() => setSpriteGlFailed(true)}
+                />
+              ) : (
+                <CharacterSprite
+                  sprite={sprite}
+                  pose={look.pose}
+                  expression={look.expression}
+                  mark={look.mark}
+                  thinking={flags.isThinking || backgroundThinking}
+                  extras={look.extras}
+                  tears={look.tears}
+                  eyes="open"
+                  mouth="closed"
+                  blinking
+                  talking={flags.isSpeaking || remoteSpeaking}
+                  motion={effectiveMotion}
+                  label={`${name}、${feeling}`}
+                  onRenderUnavailable={() => setSpriteGlFailed(true)}
+                />
+              )}
             </div>
           </section>
         )}
         <section
           className={`relative z-10 flex min-h-0 min-w-0 flex-1 flex-col ${
             messagesHidden
-              ? // Sprite only: no fade background over the sprite;
+              ? // Figure only: no fade background over the figure;
                 // the overlap stays so the composer does not move.
-                'max-md:-mt-(--sprite-overlap)'
-              : showSprite
+                // Pointer events pass through to the figure except on
+                // the composer, which re-enables them below.
+                'max-md:pointer-events-none max-md:-mt-(--sprite-overlap)'
+              : showFigure
                 ? 'sprite-fg-fade max-md:-mt-(--sprite-overlap) max-md:bg-[linear-gradient(to_bottom,transparent,color-mix(in_oklch,var(--color-panel)_var(--message-bg-opacity),transparent)_min(var(--sprite-overlap),var(--sprite-fade)))] md:bg-panel/35'
                 : 'bg-panel/35'
           }`}
@@ -742,7 +780,7 @@ export function ChatPage() {
                 loadingOlderHistory={chat.loadingOlderHistory}
                 onLoadOlder={() => void chat.loadOlderHistory()}
                 onResend={chat.phase === 'idle' && !chat.loadingHistory ? resendMessage : undefined}
-                topFadeSpacer={showSprite}
+                topFadeSpacer={showFigure}
               />
               {activity ? (
                 // Floats over the foot of the message list: it takes no
@@ -758,15 +796,17 @@ export function ChatPage() {
               ) : null}
             </div>
           </div>
-          <MessageInput
-            value={draft}
-            locked={locked}
-            offline={online === false}
-            onChange={setDraft}
-            onSend={() => void submit()}
-          />
+          <div className="pointer-events-auto shrink-0">
+            <MessageInput
+              value={draft}
+              locked={locked}
+              offline={online === false}
+              onChange={setDraft}
+              onSend={() => void submit()}
+            />
+          </div>
         </section>
-        {splitAdjusting && showSprite && !messagesHidden && (
+        {splitAdjusting && showFigure && !messagesHidden && (
           <div
             role="slider"
             tabIndex={0}

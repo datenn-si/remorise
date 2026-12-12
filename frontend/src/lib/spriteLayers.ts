@@ -1,3 +1,5 @@
+import type { VrmConfig } from './vrmExpressions';
+
 export type Appearance = {
   pose: string;
   expression: string;
@@ -76,6 +78,10 @@ export type SpriteConfig = {
   frame_mode?: FrameModes;
   /** Set by the backend: whether any referenced image file exists. */
   available?: boolean;
+  /** Set by the backend: whether the character folder has a model.vrm. */
+  vrm_available?: boolean;
+  /** The character folder's vrm.json, as delivered by the backend. */
+  vrm?: VrmConfig;
   /** Set by the splitting tool on converted definitions. */
   parts?: boolean;
   paint: string[];

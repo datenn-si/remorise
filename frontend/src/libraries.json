@@ -2,6 +2,12 @@
   "frontend": {
     "runtime": [
       {
+        "name": "@pixiv/three-vrm",
+        "version": "3.6.1",
+        "license": "MIT",
+        "licenseUrl": "https://spdx.org/licenses/MIT.html"
+      },
+      {
         "name": "katex",
         "version": "0.19.1",
         "license": "MIT",
@@ -54,6 +60,12 @@
         "version": "6.0.0",
         "license": "MIT",
         "licenseUrl": "https://spdx.org/licenses/MIT.html"
+      },
+      {
+        "name": "three",
+        "version": "0.187.0",
+        "license": "MIT",
+        "licenseUrl": "https://spdx.org/licenses/MIT.html"
       }
     ],
     "dev": [
@@ -96,6 +108,12 @@
       {
         "name": "@types/react-dom",
         "version": "19.3.0",
+        "license": "MIT",
+        "licenseUrl": "https://spdx.org/licenses/MIT.html"
+      },
+      {
+        "name": "@types/three",
+        "version": "0.187.0",
         "license": "MIT",
         "licenseUrl": "https://spdx.org/licenses/MIT.html"
       },

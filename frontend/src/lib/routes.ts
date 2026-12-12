@@ -9,4 +9,5 @@ export const AWAY_PATHS = new Set([
   '/settings/about/privacy',
   '/settings/about/terms',
   '/sprites',
+  '/vrm',
 ]);

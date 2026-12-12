@@ -247,6 +247,47 @@ def referenced_image_paths(layers: dict[str, object]) -> set[str]:
     return paths
 
 
+MODEL_FILE_NAME = "model.vrm"
+
+VRM_CONFIG_FILE_NAME = "vrm.json"
+
+
+def load_vrm_config(character_directory: Path) -> dict[str, object]:
+    """The character folder's VRM definition (``vrm.json``).
+
+    Which model expression each emotion uses is the character
+    author's call, like the sprite's ``emotions`` table in
+    layers.json, so it lives with the character instead of in the
+    client. A folder without a usable file simply has no
+    definition (an empty dict) and the client falls back to the
+    expression named after the emotion, then to the standard VRM
+    presets.
+    """
+    path = character_directory / VRM_CONFIG_FILE_NAME
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError):
+        logger.warning("Ignoring unusable vrm.json at %s", path)
+        return {}
+    if isinstance(data, dict):
+        return data
+    logger.warning("Ignoring unusable vrm.json at %s", path)
+    return {}
+
+
+def vrm_available(character_directory: Path) -> bool:
+    """Whether the character folder carries a VRM model.
+
+    A ``model.vrm`` in the character folder is shown instead of the
+    standing sprite, so a character with only a model still has a
+    figure in the chat. The model file itself is user data, like
+    the sprite images: it is never part of the repository.
+    """
+    return (character_directory / MODEL_FILE_NAME).is_file()
+
+
 def sprite_available(layers: dict[str, object], asset_directory: Path) -> bool:
     """Whether the character actually has a standing sprite.
 
