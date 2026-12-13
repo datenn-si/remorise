@@ -743,6 +743,9 @@ def _empty_hue_icon() -> QIcon:
 
 def main(argv: list[str] | None = None) -> int:
     app = QApplication(argv if argv is not None else sys.argv)
+    icon = Path(__file__).resolve().parent.parent / "assets" / "icon.png"
+    if icon.is_file():
+        app.setWindowIcon(QIcon(str(icon)))
     window = LauncherWindow()
     window.show()
     return app.exec()
