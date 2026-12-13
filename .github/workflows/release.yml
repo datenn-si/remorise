@@ -1,0 +1,152 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+env:
+  # The bundled uv is pinned so a release is reproducible; bump the
+  # version and the per-platform hashes together.
+  UV_VERSION: '0.13.15'
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows-x64
+            uv_asset: uv-x86_64-pc-windows-msvc.zip
+            uv_sha256: acd56d3aa1f34368c52f7f5d3230abdf3e17f43247c396c0096821f5219b5c6c
+            archive_ext: zip
+            launcher: start.bat
+          - os: ubuntu-latest
+            platform: linux-x64
+            uv_asset: uv-x86_64-unknown-linux-gnu.tar.gz
+            uv_sha256: 0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab
+            archive_ext: tar.gz
+            launcher: start.sh
+          - os: macos-latest
+            platform: macos-arm64
+            uv_asset: uv-aarch64-apple-darwin.tar.gz
+            uv_sha256: fd5de59c5e2bb987ee79ecfc4176973a0ad0befa8a8833e2dbf09a17678a6c21
+            archive_ext: tar.gz
+            launcher: start.command
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Resolve version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "VERSION=dev" >> "$GITHUB_ENV"
+          fi
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Build frontend
+        working-directory: frontend
+        shell: bash
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: Download bundled uv
+        shell: bash
+        run: |
+          curl -fsSL -o "${{ matrix.uv_asset }}" \
+            "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/${{ matrix.uv_asset }}"
+          echo "${{ matrix.uv_sha256 }}  ${{ matrix.uv_asset }}" | sha256sum -c -
+      - name: Package archive
+        shell: bash
+        run: |
+          PY=$(command -v python3 || command -v python)
+          "$PY" scripts/package_release.py \
+            --version "$VERSION" \
+            --platform "${{ matrix.platform }}" \
+            --uv-archive "${{ matrix.uv_asset }}" \
+            --out dist-release
+      - name: Smoke test the archive (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/smoke"
+          tar -xzf "dist-release/remorise-${{ matrix.platform }}.tar.gz" \
+            -C "$RUNNER_TEMP/smoke"
+          cd "$RUNNER_TEMP/smoke/Remorise/remorise-${VERSION}"
+          printf 'LLM_BASE_URL=http://127.0.0.1:8080/v1\nLLM_API_KEY=dummy\nLLM_MODEL=dummy\n' \
+            > backend/.env
+          "./${{ matrix.launcher }}" > smoke.log 2>&1 &
+          ok=""
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/api/chat/inference-status; then ok=1; break; fi
+            sleep 5
+          done
+          if [ -z "$ok" ]; then cat smoke.log; exit 1; fi
+          curl -fsS http://127.0.0.1:8000/ | grep -q 'id="root"'
+          pkill -f prod.py || true
+          pkill -f uvicorn || true
+      - name: Smoke test the archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $smoke = Join-Path $env:RUNNER_TEMP 'smoke'
+          Expand-Archive "dist-release\remorise-windows-x64.zip" -DestinationPath $smoke
+          $dir = Join-Path $smoke "Remorise\remorise-$env:VERSION"
+          Set-Content "$dir\backend\.env" "LLM_BASE_URL=http://127.0.0.1:8080/v1`nLLM_API_KEY=dummy`nLLM_MODEL=dummy"
+          $proc = Start-Process cmd -ArgumentList '/c', 'start.bat' -WorkingDirectory $dir `
+            -PassThru -RedirectStandardOutput "$dir\smoke.log" -RedirectStandardError "$dir\smoke.err.log"
+          $ok = $false
+          foreach ($i in 1..60) {
+            try {
+              Invoke-WebRequest http://127.0.0.1:8000/api/chat/inference-status -TimeoutSec 5 | Out-Null
+              $ok = $true
+              break
+            } catch {
+              Start-Sleep -Seconds 5
+            }
+          }
+          if (-not $ok) {
+            Get-Content "$dir\smoke.log", "$dir\smoke.err.log" -ErrorAction SilentlyContinue
+            taskkill /PID $proc.Id /T /F
+            exit 1
+          }
+          $root = Invoke-WebRequest http://127.0.0.1:8000/ -TimeoutSec 5
+          if ($root.Content -notmatch 'id="root"') { exit 1 }
+          taskkill /PID $proc.Id /T /F
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: remorise-${{ matrix.platform }}
+          path: dist-release/remorise-${{ matrix.platform }}.${{ matrix.archive_ext }}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd artifacts
+          sha256sum remorise-* > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" remorise-* SHA256SUMS.txt \
+            --draft \
+            --title "Remorise $GITHUB_REF_NAME" \
+            --notes "リリースノートを書いてから公開してください。"

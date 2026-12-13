@@ -58,6 +58,17 @@ def default_data_directory() -> Path:
     return documents_directory() / "Remorise"
 
 
+def is_distribution(root: Path = ROOT) -> bool:
+    """The downloadable archive: prebuilt frontend, no sources.
+
+    Development mode and the frontend build need the sources and
+    Node, so the launcher disables them there.
+    """
+    return (root / "frontend" / "dist" / "index.html").is_file() and not (
+        root / "frontend" / "package.json"
+    ).is_file()
+
+
 def env_file_path(root: Path = ROOT) -> Path:
     return root / "backend" / ".env"
 
@@ -459,3 +470,68 @@ def fetch_model_ids(
     except (OSError, ValueError):
         return [], "応答を読み取れませんでした。接続先が llama-server か確認してください。"
     return parse_model_ids(payload), None
+
+
+RELEASE_API_URL = "https://api.github.com/repos/datenn-si/remorise/releases/latest"
+_ASSET_BY_PLATFORM = {
+    "win32": "remorise-windows-x64.zip",
+    "darwin": "remorise-macos-arm64.tar.gz",
+    "linux": "remorise-linux-x64.tar.gz",
+}
+
+
+def current_version(root: Path = ROOT) -> str | None:
+    match = re.fullmatch(r"remorise-(\d+\.\d+\.\d+)", root.name)
+    if match:
+        return match.group(1)
+    config = root / "backend" / "app" / "config.py"
+    try:
+        text = config.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    match = re.search(r'APP_VERSION = "([0-9.]+)"', text)
+    return match.group(1) if match else None
+
+
+def _version_tuple(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.lstrip("v").split(".") if part.isdigit())
+
+
+def check_for_update(root: Path = ROOT) -> tuple[str, str] | None:
+    """(latest version, asset download URL) when a newer release exists."""
+    current = current_version(root)
+    asset = _ASSET_BY_PLATFORM.get(sys.platform)
+    if current is None or asset is None:
+        return None
+    request = urllib.request.Request(
+        RELEASE_API_URL, headers={"Accept": "application/vnd.github+json"}
+    )
+    with urllib.request.urlopen(request, timeout=10) as response:
+        data = json.load(response)
+    latest = str(data.get("tag_name", "")).lstrip("v")
+    if not latest or _version_tuple(latest) <= _version_tuple(current):
+        return None
+    for item in data.get("assets", []):
+        if item.get("name") == asset:
+            return latest, str(item["browser_download_url"])
+    return None
+
+
+def download_update(url: str, root: Path = ROOT, on_progress=None) -> Path:
+    """Save the update archive next to the update script (the parent
+    of the version folder). on_progress(done, total) is called as
+    chunks arrive; total is None when the server does not say."""
+    asset = _ASSET_BY_PLATFORM[sys.platform]
+    dest = root.parent / asset
+    request = urllib.request.Request(url)
+    with urllib.request.urlopen(request, timeout=60) as response:
+        total = response.headers.get("Content-Length")
+        total = int(total) if total and total.isdigit() else None
+        done = 0
+        with dest.open("wb") as out:
+            while chunk := response.read(1024 * 256):
+                out.write(chunk)
+                done += len(chunk)
+                if on_progress is not None:
+                    on_progress(done, total)
+    return dest

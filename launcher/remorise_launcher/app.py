@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPlainTextEdit,
+    QProgressDialog,
     QPushButton,
     QRadioButton,
     QScrollArea,
@@ -109,6 +110,40 @@ class ConnectionTester(QObject):
     def start(self, base_url: str, key: str) -> None:
         def run() -> None:
             self.finished.emit(core.fetch_model_ids(base_url, key))
+
+        threading.Thread(target=run, daemon=True).start()
+
+
+class UpdateChecker(QObject):
+    """Checks GitHub Releases off the UI thread and reports back."""
+
+    finished = Signal(object)
+
+    def start(self, root: Path) -> None:
+        def run() -> None:
+            try:
+                self.finished.emit(core.check_for_update(root))
+            except Exception:
+                self.finished.emit(None)
+
+        threading.Thread(target=run, daemon=True).start()
+
+
+class UpdateDownloader(QObject):
+    """Downloads the update archive off the UI thread."""
+
+    progress = Signal(int, object)
+    finished = Signal(object)
+
+    def start(self, url: str, root: Path) -> None:
+        def run() -> None:
+            try:
+                dest = core.download_update(
+                    url, root, lambda done, total: self.progress.emit(done, total)
+                )
+                self.finished.emit(dest)
+            except Exception as error:
+                self.finished.emit(error)
 
         threading.Thread(target=run, daemon=True).start()
 
@@ -414,6 +449,55 @@ class LauncherWindow(QMainWindow):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
         self._refresh_characters()
         self._sync_controls()
+        if core.is_distribution(root):
+            self._update_checker = UpdateChecker()
+            self._update_checker.finished.connect(self._on_update_checked)
+            self._update_checker.start(root)
+
+    def _on_update_checked(self, result: object) -> None:
+        if not result:
+            return
+        version, url = result  # type: ignore[misc]
+        answer = QMessageBox.question(
+            self,
+            "更新があります",
+            f"新しい版 v{version} があります。\n"
+            "更新用アーカイブをダウンロードしますか？\n"
+            "ダウンロード後、Remorise フォルダの update を実行してください。",
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        self._update_progress = QProgressDialog(
+            "更新用アーカイブをダウンロードしています…", None, 0, 0, self
+        )
+        self._update_progress.setWindowTitle("ダウンロード中")
+        self._update_progress.setCancelButton(None)
+        self._update_progress.show()
+        self._update_downloader = UpdateDownloader()
+        self._update_downloader.progress.connect(self._on_update_progress)
+        self._update_downloader.finished.connect(self._on_update_downloaded)
+        self._update_downloader.start(url, self._root)
+
+    def _on_update_progress(self, done: int, total: object) -> None:
+        if total:
+            self._update_progress.setMaximum(int(total))  # type: ignore[arg-type]
+            self._update_progress.setValue(done)
+        else:
+            self._update_progress.setLabelText(
+                f"更新用アーカイブをダウンロードしています… {done / 1024 / 1024:.1f} MB"
+            )
+
+    def _on_update_downloaded(self, result: object) -> None:
+        self._update_progress.close()
+        if isinstance(result, Exception):
+            QMessageBox.warning(self, "ダウンロードに失敗しました", str(result))
+            return
+        QMessageBox.information(
+            self,
+            "ダウンロードが完了しました",
+            f"{result.name} を保存しました。\n"  # type: ignore[union-attr]
+            "ランチャーを閉じて、Remorise フォルダの update を実行してください。",
+        )
 
     def _on_tab_changed(self, index: int) -> None:
         if index == self._tab_index:
@@ -465,13 +549,17 @@ class LauncherWindow(QMainWindow):
         mode_layout = QVBoxLayout(mode_box)
         self._prod_radio = QRadioButton("本番（prod.py、ポート 8000）")
         self._dev_radio = QRadioButton("開発（dev.py、フロント 5173 / バックエンド 8000）")
-        self._prod_radio.setChecked(self._settings.mode == "prod")
-        self._dev_radio.setChecked(self._settings.mode == "dev")
+        distribution = core.is_distribution(self._root)
+        self._distribution = distribution
+        self._prod_radio.setChecked(distribution or self._settings.mode == "prod")
+        self._dev_radio.setChecked(not distribution and self._settings.mode == "dev")
+        self._dev_radio.setEnabled(not distribution)
         self._prod_radio.toggled.connect(lambda _checked: self._sync_controls())
         mode_layout.addWidget(self._prod_radio)
         mode_layout.addWidget(self._dev_radio)
         self._build_checkbox = QCheckBox("起動前にフロントエンドをビルドする（--build）")
-        self._build_checkbox.setChecked(self._settings.build_before_start)
+        self._build_checkbox.setChecked(not distribution and self._settings.build_before_start)
+        self._build_checkbox.setEnabled(not distribution)
         mode_layout.addWidget(self._build_checkbox)
         layout.addWidget(mode_box)
 
@@ -575,7 +663,9 @@ class LauncherWindow(QMainWindow):
     def _sync_controls(self) -> None:
         running = self._runner.running
         character = self._selected_character()
-        self._build_checkbox.setEnabled(not running and self._mode() == "prod")
+        self._build_checkbox.setEnabled(
+            not running and not self._distribution and self._mode() == "prod"
+        )
         self._start_button.setEnabled(not running and character is not None and not character.error)
         self._stop_button.setEnabled(running)
         self._restart_button.setEnabled(running)

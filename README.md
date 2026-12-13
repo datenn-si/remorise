@@ -9,8 +9,8 @@
 
 **忘れていく記憶、思い出すたびに深まる絆。**
 
-[![release](https://img.shields.io/github/v/release/datenn-si/remorise?color=9125ba&label=release)](https://github.com/datenn-si/remorise/releases/latest)
-[![license](https://img.shields.io/badge/license-AGPL--3.0-9125ba)](LICENSE)
+[![release](https://img.shields.io/github/v/release/datenn-si/remorise?color=9125ba&label=release&style=for-the-badge)](https://github.com/datenn-si/remorise/releases/latest)
+[![license](https://img.shields.io/badge/license-AGPL--3.0-9125ba?style=for-the-badge)](LICENSE)
 
 ![Remorise のバナー](docs/assets/banner.png)
 
@@ -104,149 +104,25 @@
 ユーザーキャラクター、画像、レイヤー設定、SQLite データベースはリポジトリ外のデータディレクトリに保存します。
 配置と形式は [キャラクター設定フォーマット](docs/characters.md) を参照してください。
 
-## 必要環境
-
-ソフトウェア面での必要環境です。
-
-- Node.js 22+
-- pnpm 12
-- Python 3.11+
-- [uv](https://docs.astral.sh/uv/)
-- llama.cpp に同梱の llama-server
-
-対応する LLM プロバイダは llama.cpp のみで、その他は動作保証・サポートの対象外です。
-
-キャラクターの賢さ、人格、応答の質は、使用するモデルによって大きく左右されます。モデルに起因する挙動は、Remorise の問題ではありません。
-
 ## セットアップ
 
-ソースコードと必要環境に記載されているソフトウェア等を用意してください。
+配布パッケージで最短で動かす手順は [クイックスタート](docs/quick-start.md)、ソースコードから入れる方法や設定・起動の詳細は [セットアップ](docs/setup.md) を参照してください。
 
-Windowsの場合は、以下のコマンドを実行してセットアップを行えます。
+使っている OS に合った最新版のアーカイブをダウンロードして展開してください。
 
-```powershell
-.\setup.bat
-```
+[![release](https://img.shields.io/github/v/release/datenn-si/remorise?color=9125ba&label=release&style=for-the-badge)](https://github.com/datenn-si/remorise/releases/latest)
 
-`.bat` の方には英語でしかエラーメッセージが出力されません。うまくいかないときは [トラブルシューティング](docs/troubleshooting.md) を参照することで日本語でのエラーメッセージを確認できます。
+[![Windows](https://img.shields.io/badge/Windows-%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-0078D4?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTMgMTJWNi43NWw2LTEuMzJ2Ni40OHptMTctOXY4Ljc1bC0xMCAuMTVWNS4yMXpNMyAxM2w2IC4wOXY2LjgxbC02LTEuMTV6bTE3IC4yNVYyMmwtMTAtMS45MVYxMy4xeiIvPjwvc3ZnPg%3D%3D)](https://github.com/datenn-si/remorise/releases/latest/download/remorise-windows-x64.zip)
+[![macOS](<https://img.shields.io/badge/macOS%20(Apple%20Silicon)-%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-000000?style=for-the-badge&logo=apple&logoColor=white>)](https://github.com/datenn-si/remorise/releases/latest/download/remorise-macos-arm64.tar.gz)
+[![Linux](https://img.shields.io/badge/Linux-%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-FCC624?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/datenn-si/remorise/releases/latest/download/remorise-linux-x64.tar.gz)
 
-`[setup] Setup complete.` と出力され実行が終わればセットアップが正常にできたことになります。
-
-### macOS / Linux
-
-```bash
-./setup.sh
-```
-
-`.sh` の方は日本語でのエラーメッセージが出力されます。
-
-`[setup] セットアップが完了しました。`と出力され実行が終わればセットアップが正常にできたことになります。
-
-### 手動セットアップ
-
-以下はバックエンドとフロントエンドそれぞれで手動でセットアップを行う手順です。上記セットアップスクリプトを実行済みの場合はスキップしてください。
-
-<!-- markdownlint-disable MD033 -->
-<details>
-  <summary>バックエンドのセットアップ</summary>
-
-```powershell
-cd backend
-uv sync
-Copy-Item .env.example .env
-```
-
-</details>
-<details>
-  <summary>フロントエンドのセットアップ</summary>
-
-```powershell
-cd ../frontend
-pnpm install
-Copy-Item .env.example .env
-```
-
-</details>
-<!-- markdownlint-enable MD033 -->
-
-開発に参加する場合は、開発環境としての詳しいセットアップ手順（クローンから開発サーバーの起動まで）を [CONTRIBUTING.md](CONTRIBUTING.md) にまとめています。
-
-## 必須の設定を済ませる
-
-起動する前に、`backend/.env` で以下の必須項目を設定してください。
-
-- `LLM_BASE_URL`：LLM API の接続先 URL
-- `LLM_MODEL`：接続先の LLM API で使うモデル名
-
-`LLM_BASE_URL` と `LLM_MODEL` に既定値はないため、未設定のままだと起動時にエラーになります。
-
-`LLM_API_KEY` は任意です。llama-server 側に手動で API キーを設定した場合のみ必要です。  
-設定していない場合は空のままでよいです。
-
-## 任意の設定
-
-キャラクターとプロファイルは、任意で指定できます。
-
-サーバーは1プロセスにつき1キャラクターで動きます。
-
-ユーザーキャラクターは起動引数 `--character` か環境変数 `REMORISE_CHARACTER_ID` で、公式キャラクターは起動引数 `--official-character` か環境変数 `REMORISE_OFFICIAL_CHARACTER_ID` で選びます。
-同じ種類の指定では起動引数が環境変数より優先されます。
-両方を指定すると起動時エラーになります。
-どちらの指定も無ければ `remora`（同梱の公式キャラクター）で起動します。
-
-データベースはキャラクターごとに分かれます。
-
-同じキャラクターでデータベースを分けたいときは、起動引数 `--profile` か環境変数 `REMORISE_PROFILE` でプロファイルを指定できます。
-
-詳細は [キャラクター設定フォーマット](docs/characters.md) と [設定リファレンス](docs/settings.md) を参照してください。
-
-## 起動
-
-### GUI ランチャーから起動する場合（推奨）
-
-Windows は `launcher.bat`、macOS / Linux は `./launcher.sh` を実行してください。
-
-キャラクターの選択、開発／本番の切り替え、`backend/.env` の編集ができます。接続先 URL の接続テストと、取得したモデル名の候補選択もできます。
-
-詳細は [ランチャーの説明](launcher/README.md) を参照してください。
-
-### コマンドで起動する場合
-
-ビルド済みのフロントエンドをバックエンドが配信する単一プロセス構成で起動します。Vite の開発サーバーは使いません。
-
-接続先の LLM サーバーを起動したうえで、展開したフォルダの直下で以下のコマンドを実行します。
-
-`[]` で囲まれた部分は任意の引数です。指定しない場合は `[]` ごと削除し、指定する場合は `[]` を除けて指定します。
-`--character` と `--official-character` は、同時には指定できません。
-
-初回は、フロントエンドのビルドも一緒に行う `--build` 付きで起動します。
-
-```bash
-python prod.py --build [--character <character_id>] [--official-character <character_id>] [--profile <profile_id>]
-```
-
-次回以降は、更新を入れていない限り次のコマンドで起動します。
-
-```bash
-python prod.py [--character <character_id>] [--official-character <character_id>] [--profile <profile_id>]
-```
-
-`http://127.0.0.1:8000` で画面と API の両方が同じオリジンで開けます。
-フロントエンドだけをビルドする場合は、`frontend/` で `pnpm build` を実行します。
-
-起動できないときは [トラブルシューティング](docs/troubleshooting.md) を参照してください。
-
-## 他の端末から開く場合（任意）
-
-既定では、この PC のローカルホスト（127.0.0.1）にだけ待ち受けるため、他の端末からは開けません。
-
-スマートフォンなど他の端末から開く方法は2つあります。待ち受けアドレスを指定して直接開く方法（平文 HTTP）と、Tailscale Serve で HTTPS 化する方法です。
-
-違いと手順は [他の端末から開く](docs/remote-access.md) を参照してください。待ち受けアドレスは `--host`（または環境変数 `REMORISE_PROD_HOST`）で変更でき、ローカルホスト以外を指定すると起動時に警告が表示されます。
+展開したフォルダの中の GUI ランチャー（Windows は `launcher.bat`、macOS は `launcher.command`、Linux は `./launcher.sh`）を実行し、ランチャーの「環境設定 (.env)」タブで必須の設定を済ませてから、「起動」タブで開始してください。
 
 > [!WARNING]
-> このアプリには認証がありません。
-> ローカルホスト以外で待ち受けると、そのアドレスに到達できる端末からは、会話や記憶を含む全機能が使えます。公開範囲は最小にしてください。
+> macOS では署名がないため、Gatekeeper の警告でブロックされることがあります。
+> その場合は `launcher.command` を右クリックして「開く」を選んでください。
+
+必要環境、ソースコードから入れる方法、手動セットアップ、必須・任意の設定、コマンドでの起動、他の端末から開く方法は、[セットアップ](docs/setup.md) にまとめています。
 
 ## 開発に参加する
 
@@ -255,7 +131,8 @@ python prod.py [--character <character_id>] [--official-character <character_id>
 ## ドキュメント
 
 - [ドキュメント目次](docs/README.md)：読者別の一覧
-- [クイックスタート](docs/quick-start.md)：必要環境からダウンロード、セットアップ、必須設定、起動までの最短手順
+- [クイックスタート](docs/quick-start.md)：配布パッケージで最短で動かす手順
+- [セットアップ](docs/setup.md)：ソースコードから入れる方法、設定、起動、更新までの手順
 - [キャラクター設定フォーマット](docs/characters.md)：`character.json` と `layers.json` の形式
 - [設定リファレンス](docs/settings.md)：環境変数と設定項目の全一覧
 - [トラブルシューティング](docs/troubleshooting.md)：エラーコードの対応と、起動できないときの確認事項
