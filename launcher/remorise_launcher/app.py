@@ -482,7 +482,7 @@ class LauncherWindow(QMainWindow):
         form.addRow("ホスト", self._host_input)
         self._profile_input = QComboBox()
         self._profile_input.setEditable(True)
-        self._profile_input.lineEdit().setPlaceholderText("既定")
+        self._profile_input.lineEdit().setPlaceholderText("デフォルト")
         self._set_profile_value(self._settings.profile)
         form.addRow("DB プロファイル", self._profile_input)
         layout.addLayout(form)
@@ -586,7 +586,7 @@ class LauncherWindow(QMainWindow):
         )
         current = self._profile_value()
         self._profile_input.clear()
-        self._profile_input.addItem("（既定）", "")
+        self._profile_input.addItem("（デフォルト）", "")
         for profile in profiles:
             self._profile_input.addItem(profile, profile)
         self._set_profile_value(current)

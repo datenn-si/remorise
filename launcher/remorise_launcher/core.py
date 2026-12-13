@@ -190,7 +190,7 @@ class CharacterInfo:
         if not self.databases:
             return "DB なし（初回起動で作成）"
         return "、".join(
-            f"{profile or '通常'} {format_size(size)}" for profile, size in self.databases
+            f"{profile or 'デフォルト'} {format_size(size)}" for profile, size in self.databases
         )
 
 
