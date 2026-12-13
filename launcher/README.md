@@ -8,18 +8,17 @@ UI ライブラリは PySide6（LGPL）です。
 
 ## 起動
 
-リポジトリルートのバッチファイル（Windows）またはシェルスクリプト（macOS / Linux）から起動します。
+フォルダ直下の起動ファイルから起動します。
 
-```powershell
-.\launcher.bat
-```
+配布パッケージでは `launcher.bat`（Windows）、`launcher.command`（macOS）、`./launcher.sh`（Linux）です。
 
-```bash
-./launcher.sh
-```
+ソースコードから入れた場合は `launcher.bat`（Windows）か `./launcher.sh`（macOS / Linux）です。
 
-どちらも、同梱の uv（リポジトリルートの `uv.exe` / `uv`、または `tools/` の下）があればそれを使い、無ければ PATH の uv を使います。
-ランチャーの依存関係は uv が `launcher/` の下に用意します。
+どちらも、同梱の uv（フォルダ直下の `uv.exe` / `uv`、または `tools/` の下）があればそれを使い、無ければ PATH の uv を使います。
+
+同梱の uv を使う場合は、ダウンロードされた Python とキャッシュをフォルダ内に隔離します。ランチャーの依存関係は uv が `launcher/` の下に用意し、サーバー用の backend の venv も初回に用意します。
+
+配布パッケージでは本番サーバーのみで、開発サーバーとフロントエンドのビルドは選べません。
 
 手で起動する場合は次の通りです。
 

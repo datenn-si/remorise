@@ -271,3 +271,13 @@ def test_fetch_model_ids_reports_plain_reasons():
 def test_api_key_field_is_optional():
     assert validate_value(FIELD_BY_KEY["LLM_API_KEY"], "") is None
     assert not FIELD_BY_KEY["LLM_API_KEY"].required
+
+
+def test_is_distribution(tmp_path):
+    assert not core.is_distribution(tmp_path)
+    dist = tmp_path / "frontend" / "dist"
+    dist.mkdir(parents=True)
+    (dist / "index.html").write_text("<html></html>", encoding="utf-8")
+    assert core.is_distribution(tmp_path)
+    (tmp_path / "frontend" / "package.json").write_text("{}", encoding="utf-8")
+    assert not core.is_distribution(tmp_path)
