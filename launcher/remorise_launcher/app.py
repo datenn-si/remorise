@@ -16,7 +16,7 @@ import webbrowser
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtGui import QColor, QIcon, QPixmap
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -124,6 +124,9 @@ class EnvEditor(QWidget):
         self._root = root
         self._inputs: dict[str, QLineEdit | QCheckBox | QComboBox] = {}
         self._dirty = False
+        self._baseline: dict[str, str] = {}
+        self._path_text = ""
+        self._testing = False
         self._tester = ConnectionTester()
         self._tester.finished.connect(self._on_connection_tested)
 
@@ -157,7 +160,7 @@ class EnvEditor(QWidget):
         self._status = QLabel()
         buttons.addWidget(self._status, 1)
         reload_button = QPushButton("再読み込み")
-        reload_button.clicked.connect(self.reload)
+        reload_button.clicked.connect(self._reload_clicked)
         buttons.addWidget(reload_button)
         save_button = QPushButton("保存")
         save_button.clicked.connect(lambda: self.save())
@@ -236,18 +239,20 @@ class EnvEditor(QWidget):
         return ""
 
     def _test_connection(self) -> None:
+        if self._testing:
+            return
         base_url = self._field_text("LLM_BASE_URL")
         if not base_url:
             self._test_result.setText("先に接続先 URL を入力してください。")
             return
-        self._test_button.setEnabled(False)
+        self._testing = True
         self._test_button.setText("接続中…")
         self._test_result.setText("接続先に問い合わせています。")
         self._tester.start(base_url, self._field_text("LLM_API_KEY"))
 
     def _on_connection_tested(self, result: object) -> None:
         models, error = result
-        self._test_button.setEnabled(True)
+        self._testing = False
         self._test_button.setText("接続テスト")
         if error:
             self._test_result.setText(error)
@@ -273,8 +278,30 @@ class EnvEditor(QWidget):
             )
 
     def _mark_dirty(self) -> None:
-        self._dirty = True
-        self._status.setText("未保存の変更があります")
+        self._dirty = self.values() != self._baseline
+        self._status.setText("未保存の変更があります" if self._dirty else self._path_text)
+
+    def confirm_discard(self) -> bool:
+        if not self._dirty:
+            return True
+        answer = QMessageBox.question(
+            self,
+            "未保存の設定があります",
+            "環境設定に未保存の変更があります。保存しますか？",
+            QMessageBox.StandardButton.Save
+            | QMessageBox.StandardButton.Discard
+            | QMessageBox.StandardButton.Cancel,
+        )
+        if answer == QMessageBox.StandardButton.Cancel:
+            return False
+        if answer == QMessageBox.StandardButton.Save:
+            return self.save()
+        self.reload()
+        return True
+
+    def _reload_clicked(self) -> None:
+        if self.confirm_discard():
+            self.reload()
 
     @property
     def dirty(self) -> bool:
@@ -312,9 +339,11 @@ class EnvEditor(QWidget):
                 widget.setCurrentText(value)
             else:
                 widget.setText(value)
+        self._baseline = self.values()
         self._dirty = False
         path = core.env_file_path(self._root)
-        self._status.setText(str(path) if path.is_file() else f"{path}（未作成）")
+        self._path_text = str(path) if path.is_file() else f"{path}（未作成）"
+        self._status.setText(self._path_text)
 
     def errors(self) -> list[str]:
         values = self.values()
@@ -341,7 +370,9 @@ class EnvEditor(QWidget):
             QMessageBox.warning(self, "設定を確認してください", "\n".join(errors))
             return False
         path = core.write_env(self.values(), self._root)
+        self._baseline = self.values()
         self._dirty = False
+        self._path_text = str(path)
         self._status.setText(f"保存しました: {path}")
         return True
 
@@ -373,14 +404,24 @@ class LauncherWindow(QMainWindow):
         self._data_directory = core.resolve_data_directory(env_values)
         self._settings = core.LauncherSettings.load(self._data_directory)
 
-        tabs = QTabWidget()
-        tabs.addTab(self._build_launch_tab(), "起動")
-        tabs.addTab(self._env_editor, "環境設定 (.env)")
-        self.setCentralWidget(tabs)
+        self._tabs = QTabWidget()
+        self._tabs.addTab(self._build_launch_tab(), "起動")
+        self._tabs.addTab(self._env_editor, "環境設定 (.env)")
+        self._tab_index = 0
+        self._tabs.currentChanged.connect(self._on_tab_changed)
+        self.setCentralWidget(self._tabs)
         for button in self.findChildren(QPushButton):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
         self._refresh_characters()
         self._sync_controls()
+
+    def _on_tab_changed(self, index: int) -> None:
+        if index == self._tab_index:
+            return
+        if self._tab_index == 1 and not self._env_editor.confirm_discard():
+            self._tabs.setCurrentIndex(1)
+            return
+        self._tab_index = index
 
     def _build_launch_tab(self) -> QWidget:
         page = QWidget()
@@ -517,6 +558,8 @@ class LauncherWindow(QMainWindow):
             item = QListWidgetItem(_character_text(character))
             if character.theme_hue is not None:
                 item.setIcon(_hue_icon(character.theme_hue))
+            else:
+                item.setIcon(_empty_hue_icon())
             if character.error:
                 item.setForeground(QColor("#b91c1c"))
             self._character_list.addItem(item)
@@ -657,21 +700,9 @@ class LauncherWindow(QMainWindow):
                 event.ignore()
                 return
             self._runner.stop()
-        if self._env_editor.dirty:
-            answer = QMessageBox.question(
-                self,
-                "未保存の設定があります",
-                "環境設定に未保存の変更があります。保存してから閉じますか？",
-                QMessageBox.StandardButton.Save
-                | QMessageBox.StandardButton.Discard
-                | QMessageBox.StandardButton.Cancel,
-            )
-            if answer == QMessageBox.StandardButton.Cancel:
-                event.ignore()
-                return
-            if answer == QMessageBox.StandardButton.Save and not self._env_editor.save():
-                event.ignore()
-                return
+        if not self._env_editor.confirm_discard():
+            event.ignore()
+            return
         self._collect_settings().save(self._data_directory)
         event.accept()
 
@@ -697,6 +728,16 @@ def _character_text(character: core.CharacterInfo) -> str:
 def _hue_icon(hue: float) -> QIcon:
     pixmap = QPixmap(14, 14)
     pixmap.fill(QColor.fromHsvF((hue % 360) / 360.0, 0.55, 0.9))
+    return QIcon(pixmap)
+
+
+def _empty_hue_icon() -> QIcon:
+    pixmap = QPixmap(14, 14)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setPen(QPen(QColor("#9ca3af")))
+    painter.drawRect(0, 0, 13, 13)
+    painter.end()
     return QIcon(pixmap)
 
 
