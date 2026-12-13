@@ -13,6 +13,7 @@
 
 - [ ] バックエンドを変更した場合：`uv run pytest` と Ruff のチェック（`ruff check`、`ruff format --check`）が通る
 - [ ] フロントエンドを変更した場合：`pnpm test`、`pnpm lint`、`pnpm fmt:check`、`pnpm typecheck` が通る
+- [ ] ランチャーを変更した場合：`launcher/` で `uv run pytest` と Ruff のチェック（`ruff check`、`ruff format --check`）が通る
 - [ ] ドキュメントを変更した場合：リポジトリ直下で `node scripts/fmt-docs.mjs --check` が通る
 - [ ] API や SSE の契約を変えた場合：`backend/docs/api.md` と相手側（型・パーサ、またはルートとテスト）を同じ変更で更新した
 - [ ] UI を変えた場合：スクリーンショットを添付した

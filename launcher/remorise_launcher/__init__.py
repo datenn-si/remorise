@@ -1,0 +1,1 @@
+"""Remorise GUI launcher."""
