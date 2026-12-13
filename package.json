@@ -1,0 +1,7 @@
+{
+  "name": "remorise-root",
+  "private": true,
+  "scripts": {
+    "preinstall": "node -e \"console.error('ルートでは実行しないでください。frontend/ で実行してください。'); process.exit(1)\""
+  }
+}

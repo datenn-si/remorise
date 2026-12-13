@@ -7,3 +7,5 @@
 *.db-shm
 *.db-wal
 __pycache__/
+/pnpm-lock.yaml
+/node_modules/
