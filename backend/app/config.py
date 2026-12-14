@@ -115,6 +115,9 @@ class Settings(BaseSettings):
     # generous ceiling; it used to be a hardcoded 60 seconds in the
     # client factory, which long contexts outgrew.
     llm_timeout_seconds: float = Field(default=300.0, gt=0)
+    # The first turn waits for llama-server to finish loading the model
+    # (its /health answers 503 until ready). 0 disables the wait.
+    llm_load_wait_seconds: float = Field(default=300.0, ge=0)
     # Sampling for the main generation. None (the default) omits the
     # parameter from the request entirely, so the llama.cpp server default
     # applies.

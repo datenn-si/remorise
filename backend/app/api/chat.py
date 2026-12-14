@@ -629,6 +629,8 @@ async def _run_turn(
         inference_held = True
         activity.foreground_acquired()
         activity.note_foreground_phase(PHASE_THINKING)
+        if not state.model_ready and state.model_warmup is not None:
+            await state.model_warmup
         try:
             user_message_id = await prepare()
             prep = await _prepare_turn(
