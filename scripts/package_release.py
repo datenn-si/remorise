@@ -32,7 +32,7 @@ PLATFORMS = {
     "macos-arm64": {
         "uv_binary": "uv",
         "launcher": "start.command",
-        "gui_launcher": "launcher.command",
+        "gui_launcher": "Remorise.app",
         "archive": "tar.gz",
     },
 }
@@ -113,8 +113,41 @@ def main() -> int:
 
     gui_src = "launcher.bat" if spec["gui_launcher"] == "launcher.bat" else "launcher.sh"
     gui_launcher = staging / spec["gui_launcher"]
-    shutil.copy2(ROOT / gui_src, gui_launcher)
-    gui_launcher.chmod(0o755)
+    if spec["gui_launcher"] == "Remorise.app":
+        # A minimal app bundle so Finder launches the GUI without a
+        # terminal window. The executable just hands off to the
+        # launcher script shipped next to the bundle.
+        shutil.copy2(ROOT / "launcher.sh", staging / "launcher.sh")
+        (staging / "launcher.sh").chmod(0o755)
+        macos_dir = gui_launcher / "Contents" / "MacOS"
+        macos_dir.mkdir(parents=True)
+        executable = macos_dir / "Remorise"
+        executable.write_text(
+            "#!/bin/sh\n"
+            'cd "$(dirname "$0")/../../.."\n'
+            "exec /bin/sh ./launcher.sh\n",
+            encoding="utf-8",
+        )
+        executable.chmod(0o755)
+        (gui_launcher / "Contents" / "Info.plist").write_text(
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+            '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+            '<plist version="1.0">\n<dict>\n'
+            "<key>CFBundleName</key><string>Remorise</string>\n"
+            "<key>CFBundleDisplayName</key><string>Remorise</string>\n"
+            "<key>CFBundleIdentifier</key><string>si.datenn.remorise.launcher</string>\n"
+            "<key>CFBundleExecutable</key><string>Remorise</string>\n"
+            "<key>CFBundlePackageType</key><string>APPL</string>\n"
+            "<key>CFBundleShortVersionString</key>"
+            f"<string>{args.version}</string>\n"
+            "<key>LSMinimumSystemVersion</key><string>11.0</string>\n"
+            "</dict>\n</plist>\n",
+            encoding="utf-8",
+        )
+    else:
+        shutil.copy2(ROOT / gui_src, gui_launcher)
+        gui_launcher.chmod(0o755)
 
     extract_uv(args.uv_archive, spec["uv_binary"], staging / spec["uv_binary"])
 

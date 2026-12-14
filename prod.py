@@ -221,6 +221,7 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as error:
         print(f"Failed to start: {error}", flush=True)
         return 1
+    _dev.assign_to_job(proc)
     print("Running. Press Ctrl+C to stop.", flush=True)
     if not IS_WINDOWS:
         # A plain SIGTERM (kill, timeout, a supervisor) bypasses the
