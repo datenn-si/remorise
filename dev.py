@@ -238,6 +238,69 @@ def pump(name: str, stream) -> None:
         sys.stdout.flush()
 
 
+_job_handle = None
+
+
+def assign_to_job(proc: subprocess.Popen) -> None:
+    """Put a child in a kill-on-close job (Windows only).
+
+    Closing the console window kills this process without running
+    any finally block, which would leave the servers orphaned on
+    their ports. The job makes Windows take the children down with
+    us however we die.
+    """
+    global _job_handle
+    if not IS_WINDOWS:
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    if _job_handle is None:
+        job = kernel32.CreateJobObjectW(None, None)
+        if not job:
+            return
+
+        class _BasicLimit(ctypes.Structure):
+            _fields_ = [
+                ("PerProcessUserTimeLimit", wintypes.LARGE_INTEGER),
+                ("PerJobUserTimeLimit", wintypes.LARGE_INTEGER),
+                ("LimitFlags", wintypes.DWORD),
+                ("MinimumWorkingSetSize", ctypes.c_size_t),
+                ("MaximumWorkingSetSize", ctypes.c_size_t),
+                ("ActiveProcessLimit", wintypes.DWORD),
+                ("Affinity", ctypes.c_size_t),
+                ("PriorityClass", wintypes.DWORD),
+                ("SchedulingClass", wintypes.DWORD),
+            ]
+
+        class _IoCounters(ctypes.Structure):
+            _fields_ = [(name, ctypes.c_ulonglong) for name in (
+                "ReadOperationCount", "WriteOperationCount", "OtherOperationCount",
+                "ReadTransferCount", "WriteTransferCount", "OtherTransferCount",
+            )]
+
+        class _ExtendedLimit(ctypes.Structure):
+            _fields_ = [
+                ("BasicLimitInformation", _BasicLimit),
+                ("IoInfo", _IoCounters),
+                ("ProcessMemoryLimit", ctypes.c_size_t),
+                ("JobMemoryLimit", ctypes.c_size_t),
+                ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                ("PeakJobMemoryUsed", ctypes.c_size_t),
+            ]
+
+        info = _ExtendedLimit()
+        # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        info.BasicLimitInformation.LimitFlags = 0x2000
+        # JobObjectExtendedLimitInformation
+        if not kernel32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)):
+            kernel32.CloseHandle(job)
+            return
+        _job_handle = job
+    kernel32.AssignProcessToJobObject(_job_handle, int(proc._handle))
+
+
 def stop_tree(proc: subprocess.Popen) -> None:
     if proc.poll() is not None:
         return
@@ -351,6 +414,7 @@ def main(argv: list[str] | None = None) -> int:
                 creationflags=creationflags,
                 start_new_session=not IS_WINDOWS,
             )
+            assign_to_job(proc)
             procs[name] = proc
             threading.Thread(target=pump, args=(name, proc.stdout), daemon=True).start()
             print(f"[{name}] started (pid {proc.pid})", flush=True)

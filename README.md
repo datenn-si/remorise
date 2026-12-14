@@ -116,11 +116,11 @@
 [![macOS](<https://img.shields.io/badge/macOS%20(Apple%20Silicon)-%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-000000?style=for-the-badge&logo=apple&logoColor=white>)](https://github.com/datenn-si/remorise/releases/latest/download/remorise-macos-arm64.tar.gz)
 [![Linux](https://img.shields.io/badge/Linux-%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-FCC624?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/datenn-si/remorise/releases/latest/download/remorise-linux-x64.tar.gz)
 
-展開したフォルダの中の GUI ランチャー（Windows は `launcher.bat`、macOS は `launcher.command`、Linux は `./launcher.sh`）を実行し、ランチャーの「環境設定 (.env)」タブで必須の設定を済ませてから、「起動」タブで開始してください。
+展開したフォルダの中の GUI ランチャー（Windows は `launcher.bat`、macOS は `Remorise.app`、Linux は `./launcher.sh`）を実行し、ランチャーの「環境設定 (.env)」タブで必須の設定を済ませてから、「起動」タブで開始してください。
 
 > [!WARNING]
 > macOS では署名がないため、Gatekeeper の警告でブロックされることがあります。
-> その場合は `launcher.command` を右クリックして「開く」を選んでください。
+> その場合は、システム設定の「プライバシーとセキュリティ」を開き、「このまま開く」を選んでください。
 
 必要環境、ソースコードから入れる方法、手動セットアップ、必須・任意の設定、コマンドでの起動、他の端末から開く方法は、[セットアップ](docs/setup.md) にまとめています。
 

@@ -10,7 +10,7 @@ UI ライブラリは PySide6（LGPL）です。
 
 フォルダ直下の起動ファイルから起動します。
 
-配布パッケージでは `launcher.bat`（Windows）、`launcher.command`（macOS）、`./launcher.sh`（Linux）です。
+配布パッケージでは `launcher.bat`（Windows）、`Remorise.app`（macOS）、`./launcher.sh`（Linux）です。
 
 ソースコードから入れた場合は `launcher.bat`（Windows）か `./launcher.sh`（macOS / Linux）です。
 

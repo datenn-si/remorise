@@ -31,7 +31,17 @@ if not exist backend\.venv\Scripts\python.exe echo [launcher] Failed to install 
 if not exist backend\.venv\Scripts\python.exe pause
 if not exist backend\.venv\Scripts\python.exe exit /b 1
 
-cd launcher
-"%UV%" run python -m remorise_launcher %*
-if errorlevel 1 pause
+rem Prepare the launcher venv on first run, then start the GUI with
+rem pythonw so no console window stays on screen. A minimized
+rem console is not enough: Windows Terminal ignores the minimize
+rem request and shows the black window anyway.
+if not exist launcher\.venv\Scripts\pythonw.exe echo [launcher] First run: downloading Python and installing dependencies...
+if not exist launcher\.venv\Scripts\pythonw.exe pushd launcher
+if not exist launcher\.venv\Scripts\pythonw.exe "%UV%" sync --frozen --no-dev
+if not exist launcher\.venv\Scripts\pythonw.exe popd
+if not exist launcher\.venv\Scripts\pythonw.exe echo [launcher] Failed to install Python and dependencies. Check the network connection and run this script again.
+if not exist launcher\.venv\Scripts\pythonw.exe pause
+if not exist launcher\.venv\Scripts\pythonw.exe exit /b 1
+
+start /d launcher "" .venv\Scripts\pythonw.exe -m remorise_launcher %*
 endlocal

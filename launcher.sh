@@ -1,6 +1,6 @@
 #!/bin/sh
-# The same file ships as launcher.command in the macOS distribution
-# so it can be double-clicked in Finder.
+# On macOS the distribution wraps this in Remorise.app so it can
+# be double-clicked in Finder without opening a terminal.
 set -eu
 cd "$(dirname "$0")"
 
@@ -32,4 +32,5 @@ if [ ! -x backend/.venv/bin/python ]; then
 fi
 
 cd launcher
-exec "$UV" run python -m remorise_launcher "$@"
+# Detach so the terminal that launched us can close right away.
+nohup "$UV" run python -m remorise_launcher "$@" >/dev/null 2>&1 &
