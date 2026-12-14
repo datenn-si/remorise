@@ -1,4 +1,6 @@
+import asyncio
 import logging
+import time
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import Any
@@ -211,10 +213,60 @@ def build_system_prompt(
     )
 
 
-async def count_tokens(text: str, settings: Settings) -> int:
+def _llama_base_url(settings: Settings) -> str:
     base_url = settings.llm_base_url.rstrip("/")
     if base_url.endswith("/v1"):
         base_url = base_url[:-3]
+    return base_url
+
+
+async def wait_for_model(
+    settings: Settings, timeout_seconds: float = 300.0, poll_seconds: float = 2.0
+) -> bool:
+    """Warm up llama-server with one tokenize request.
+
+    The server does not answer until the model is loaded, so the
+    request itself is the wait (its /health answers ok even while
+    loading behind some wrappers). A server that is not up yet is
+    retried until the deadline. Giving up only logs a warning.
+    """
+    if timeout_seconds <= 0:
+        return False
+    deadline = time.monotonic() + timeout_seconds
+    url = f"{_llama_base_url(settings)}/tokenize"
+    waited = False
+    async with httpx.AsyncClient(timeout=timeout_seconds) as client:
+        while True:
+            try:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                response = await client.post(
+                    url,
+                    json={"content": "warmup", "model": settings.llm_model},
+                    timeout=remaining,
+                )
+                if response.status_code == 200:
+                    if waited:
+                        logger.info("llama-server is ready")
+                    return True
+            except httpx.HTTPError:
+                pass
+            if time.monotonic() >= deadline:
+                break
+            if not waited:
+                logger.info("Waiting for llama-server to load the model...")
+                waited = True
+            await asyncio.sleep(poll_seconds)
+    logger.warning(
+        "llama-server did not become ready within %.0f seconds; continuing anyway",
+        timeout_seconds,
+    )
+    return False
+
+
+async def count_tokens(text: str, settings: Settings) -> int:
+    base_url = _llama_base_url(settings)
     try:
         async with httpx.AsyncClient(timeout=5.0) as client:
             response = await client.post(

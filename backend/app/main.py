@@ -24,6 +24,7 @@ from app.services.character_service import (
     resolve_character,
     resolve_character_asset_directory,
 )
+from app.services.context_manager import wait_for_model
 from app.services.inference_status import InferenceActivity
 
 logger = logging.getLogger("uvicorn.error")
@@ -89,6 +90,8 @@ def create_app(settings: Settings | None = None, frontend_dist: Path | None = No
         app.state.inference_activity = InferenceActivity()
         app.state.job_notify = asyncio.Event()
         app.state.job_worker = None
+        app.state.model_ready = False
+        app.state.model_warmup = None
         try:
             await initialize_database(engine, session_factory)
             await settings_service.refresh_from_database(app)
@@ -105,6 +108,13 @@ def create_app(settings: Settings | None = None, frontend_dist: Path | None = No
                         )
                     )
                     await session.commit()
+
+            async def warmup() -> None:
+                app.state.model_ready = await wait_for_model(
+                    app_settings, timeout_seconds=app_settings.llm_load_wait_seconds
+                )
+
+            app.state.model_warmup = asyncio.create_task(warmup())
             worker = asyncio.create_task(job_service.worker_loop(app))
             app.state.job_worker = worker
             yield
