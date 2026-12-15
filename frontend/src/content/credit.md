@@ -11,7 +11,7 @@
 ### ロゴとアイコン
 
 - `frontend/public/` のロゴとアイコン（`logo.svg`、`logo-wordmark.svg`、`logo-wordmark-dark.svg`、favicon、PWA 用アイコン）
-- `docs/assets/` のロゴ（`logo-with-text.svg`、`logo-with-text-dark.svg`）とバナー（`banner.png`）
+- `docs/assets/` のロゴ（`logo-with-text.svg`、`logo-with-text-dark.svg`）とバナー（`banner-light.png`、`banner-dark.png`）
 
 ### スクリーンショット
 

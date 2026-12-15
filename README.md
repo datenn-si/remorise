@@ -1,18 +1,23 @@
 <!-- markdownlint-disable MD033 MD041 -->
+<div align="center">
 <h1>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-with-text-dark.svg" />
     <img src="docs/assets/logo-with-text.svg" alt="Remorise" width="320" />
   </picture>
 </h1>
-<!-- markdownlint-enable MD033 MD041 -->
 
 **忘れていく記憶、思い出すたびに深まる絆。**
 
 [![release](https://img.shields.io/github/v/release/datenn-si/remorise?color=9125ba&label=release&style=for-the-badge)](https://github.com/datenn-si/remorise/releases/latest)
 [![license](https://img.shields.io/badge/license-AGPL--3.0-9125ba?style=for-the-badge)](LICENSE)
 
-![Remorise のバナー](docs/assets/banner.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.png" />
+  <img src="docs/assets/banner-light.png" alt="Remorise のバナー" />
+</picture>
+</div>
+<!-- markdownlint-enable MD033 MD041 -->
 
 ローカル LLM と会話するキャラクターアプリです。
 一つの会話として、チャット、長期記憶、感情、好感度を保持します。
@@ -26,13 +31,22 @@
 
 ## 目的別ドキュメントガイド
 
-| 目的                             | 最初に読むもの                                     |
-| -------------------------------- | -------------------------------------------------- |
-| 使ってみたい                     | [クイックスタート](docs/quick-start.md)            |
-| セットアップや起動、利用で困った | [トラブルシューティング](docs/troubleshooting.md)  |
-| キャラクターを自作したい         | [キャラクター設定フォーマット](docs/characters.md) |
-| 開発に参加したい                 | [CONTRIBUTING.md](CONTRIBUTING.md)                 |
-| ドキュメントを一覧で見たい       | [ドキュメント目次](docs/README.md)                 |
+<!-- markdownlint-disable MD033 -->
+<div align="center">
+<table>
+  <tr>
+    <td align="center"><a href="docs/quick-start.md"><img src="docs/assets/link-imgs/guide-quick-start.png" alt="使ってみたい" /></a></td>
+    <td align="center"><a href="docs/troubleshooting.md"><img src="docs/assets/link-imgs/guide-troubleshooting.png" alt="セットアップや起動、利用で困った" /></a></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/characters.md"><img src="docs/assets/link-imgs/guide-characters.png" alt="キャラクターを自作したい" /></a></td>
+    <td align="center"><a href="CONTRIBUTING.md"><img src="docs/assets/link-imgs/guide-contributing.png" alt="開発に参加したい" /></a></td>
+  </tr>
+</table>
+</div>
+<!-- markdownlint-enable MD033 -->
+
+ドキュメントの一覧は[ドキュメント目次](docs/README.md)を見てください。
 
 ## 特徴
 
@@ -53,39 +67,42 @@
 
 ## スクリーンショット
 
-![デスクトップのチャット画面](docs/assets/screenshots/chat-desktop.png)
-
-デスクトップでの会話です。
-感情と好感度がヘッダーに表示され、立ち絵の表情に反映されます。
-
 <!-- markdownlint-disable MD033 -->
-<img src="docs/assets/screenshots/chat-mobile.png" alt="スマートフォンのチャット画面" width="360" />
+<div align="center">
+<table>
+  <tr>
+    <td align="center" colspan="2"><img src="docs/assets/screenshots/chat-desktop.png" alt="デスクトップのチャット画面" /></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">感情と好感度がヘッダーに表示され、立ち絵の表情に反映されます。</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/screenshots/chat-debug.png" alt="デバッグ表示を有効にしたチャット画面" /></td>
+    <td align="center"><img src="docs/assets/screenshots/character.png" alt="キャラクター画面" /></td>
+  </tr>
+  <tr>
+    <td align="center">デバッグ表示では、前段処理の内容（感情、気分、好感度の変化、記憶の検索と作成）がその場で確認できます。</td>
+    <td align="center">キャラクターの設定と、現在の感情や好感度です。</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/screenshots/sprite-debug.png" alt="立ち絵デバッグ画面" /></td>
+    <td align="center"><img src="docs/assets/screenshots/settings.png" alt="設定画面" /></td>
+  </tr>
+  <tr>
+    <td align="center">立ち絵デバッグでは、表情、ポーズ、目や口の状態、モーションを個別に確認できます。</td>
+    <td align="center">テーマの色相や、サーバーの動作を調整できます。</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/screenshots/chat-mobile.png" alt="スマートフォンのチャット画面" width="360" /></td>
+    <td align="center"><img src="docs/assets/remora.png" alt="同梱キャラクター「レモラ」の立ち絵" width="360" /></td>
+  </tr>
+  <tr>
+    <td align="center">スマートフォンでの会話です。立ち絵の上にメッセージが重なって表示されます。</td>
+    <td align="center">同梱キャラクター「レモラ」の立ち絵です。レイヤー構造で、表情やポーズの差分を持ちます。</td>
+  </tr>
+</table>
+</div>
 <!-- markdownlint-enable MD033 -->
-
-スマートフォンでの会話です。
-立ち絵の上にメッセージが重なって表示されます。
-
-![デバッグ表示を有効にしたチャット画面](docs/assets/screenshots/chat-debug.png)
-
-デバッグ表示を有効にすると、前段処理の内容（感情、気分、好感度の変化、記憶の検索と作成）がその場で確認できます。
-
-![キャラクター画面](docs/assets/screenshots/character.png)
-
-キャラクターの設定と、現在の感情や好感度です。
-
-![立ち絵デバッグ画面](docs/assets/screenshots/sprite-debug.png)
-
-立ち絵デバッグでは、表情、ポーズ、目や口の状態、モーションを個別に確認できます。
-
-![設定画面](docs/assets/screenshots/settings.png)
-
-設定画面です。テーマの色相や、サーバーの動作を調整できます。
-
-<!-- markdownlint-disable MD033 -->
-<img src="docs/assets/remora.png" alt="同梱キャラクター「レモラ」の立ち絵" width="360" />
-<!-- markdownlint-enable MD033 -->
-
-同梱キャラクター「レモラ」の立ち絵です。レイヤー構造で、表情やポーズの差分を持ちます。
 
 立ち絵の画像は、AI で生成した画像をもとに制作しています。
 
