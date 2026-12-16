@@ -128,10 +128,12 @@ class FTS5SearchProvider:
             ids = ids[: max(0, limit - len(short_ids))]
             ids.extend(short_ids)
         ids = list(dict.fromkeys(ids))
-        if len(ids) < limit:
-            # FTS body is thin: fall back to literal matching over all terms
-            # so wording the trigram index cannot phrase-match still surfaces.
-            literal = await self._literal_matches(session, terms, limit, status)
+        if len(ids) < limit and fts_terms:
+            # FTS body is thin: fall back to literal matching so wording
+            # the trigram index cannot phrase-match still surfaces.
+            # Short terms already ran through the literal path above;
+            # repeating them here would only rescan for known ids.
+            literal = await self._literal_matches(session, fts_terms, limit, status)
             ids.extend(memory.id for memory in literal)
             ids = list(dict.fromkeys(ids))
         ids = ids[:limit]
