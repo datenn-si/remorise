@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import time
 from contextlib import nullcontext
 from typing import Any
 
@@ -24,6 +25,11 @@ from app.services.inference_status import BACKGROUND_RETENTION, InferenceActivit
 logger = logging.getLogger(__name__)
 
 JOB_SUMMARY = "summary"
+
+# Retention and decay work on day-scale thresholds, so running them on
+# every poll cycle (seconds) only holds the inference lock for full
+# scans. Once an hour is plenty; jobs still run on every cycle.
+RETENTION_INTERVAL_SECONDS = 3600.0
 
 
 async def enqueue_job(
@@ -320,6 +326,7 @@ async def worker_loop(app: Any) -> None:
     inference_lock: asyncio.Lock = app.state.inference_lock
     activity: InferenceActivity = app.state.inference_activity
     notify: asyncio.Event = app.state.job_notify
+    next_retention_at = 0.0
     while True:
         try:
             async with session_factory() as session:
@@ -333,12 +340,14 @@ async def worker_loop(app: Any) -> None:
             await drain_pending_jobs(
                 session_factory, client, settings, inference_lock, activity=activity
             )
-            async with inference_lock, activity.background(BACKGROUND_RETENTION):
-                async with session_factory() as session:
-                    await retention_service.process_expired_logs(session, settings)
-                    await purge_expired_archives(session, settings)
-                    await raw_log_service.purge_expired_raw_logs(session, settings)
-                    await memory_lifecycle.apply_memory_decay(session, settings)
+            if time.monotonic() >= next_retention_at:
+                next_retention_at = time.monotonic() + RETENTION_INTERVAL_SECONDS
+                async with inference_lock, activity.background(BACKGROUND_RETENTION):
+                    async with session_factory() as session:
+                        await retention_service.process_expired_logs(session, settings)
+                        await purge_expired_archives(session, settings)
+                        await raw_log_service.purge_expired_raw_logs(session, settings)
+                        await memory_lifecycle.apply_memory_decay(session, settings)
         except asyncio.CancelledError:
             raise
         except Exception:
