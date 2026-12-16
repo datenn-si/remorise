@@ -30,6 +30,7 @@ from app.services.context_budget import message_token_text, with_model_count
 from app.services.context_manager import (
     build_system_prompt,
     count_tokens,
+    count_tokens_many,
     elapsed_since_text,
     format_current_time,
     history_as_messages,
@@ -132,8 +133,12 @@ async def _apply_handover_limits(
     resident_kept = [
         item for item in resident if all(item.memory.id != other.memory.id for other in latest)
     ]
-    latest_tokens = [await count_tokens(memory_line(item), settings) for item in latest]
-    resident_tokens = [await count_tokens(memory_line(item), settings) for item in resident_kept]
+    counted = await count_tokens_many(
+        [memory_line(item) for item in latest] + [memory_line(item) for item in resident_kept],
+        settings,
+    )
+    latest_tokens = counted[: len(latest)]
+    resident_tokens = counted[len(latest) :]
 
     def rendered() -> int:
         return sum(latest_tokens) + sum(resident_tokens)

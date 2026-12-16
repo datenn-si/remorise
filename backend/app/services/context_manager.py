@@ -265,24 +265,47 @@ async def wait_for_model(
     return False
 
 
-async def count_tokens(text: str, settings: Settings) -> int:
-    base_url = _llama_base_url(settings)
+async def _count_tokens_with_client(
+    client: httpx.AsyncClient, base_url: str, text: str, settings: Settings
+) -> int:
     try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            response = await client.post(
-                f"{base_url}/tokenize",
-                json={"content": text, "model": settings.llm_model},
-            )
-            response.raise_for_status()
-            body = response.json()
-            tokens = body.get("tokens") if isinstance(body, dict) else None
-            if isinstance(tokens, list):
-                return len(tokens)
+        response = await client.post(
+            f"{base_url}/tokenize",
+            json={"content": text, "model": settings.llm_model},
+        )
+        response.raise_for_status()
+        body = response.json()
+        tokens = body.get("tokens") if isinstance(body, dict) else None
+        if isinstance(tokens, list):
+            return len(tokens)
     except (httpx.HTTPError, ValueError, TypeError) as exc:
         logger.warning(
             "llama.cpp tokenization unavailable (%s); using a conservative estimate", exc
         )
     return max(1, len(text))
+
+
+async def count_tokens(text: str, settings: Settings) -> int:
+    async with httpx.AsyncClient(timeout=5.0) as client:
+        return await _count_tokens_with_client(client, _llama_base_url(settings), text, settings)
+
+
+async def count_tokens_many(texts: Sequence[str], settings: Settings) -> list[int]:
+    """Count several texts over one client, in parallel.
+
+    The handover budget counts every candidate line each turn; doing
+    that serially with a fresh client per line put up to dozens of
+    sequential round trips in front of stage B.
+    """
+    if not texts:
+        return []
+    base_url = _llama_base_url(settings)
+    async with httpx.AsyncClient(timeout=5.0) as client:
+        return list(
+            await asyncio.gather(
+                *(_count_tokens_with_client(client, base_url, text, settings) for text in texts)
+            )
+        )
 
 
 def message_time_text(value: datetime) -> str:
