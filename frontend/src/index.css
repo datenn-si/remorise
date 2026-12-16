@@ -208,15 +208,49 @@ body {
   padding: 0.25rem 0.5rem;
 }
 
+.legal-markdown h1,
+.legal-markdown h2,
+.legal-markdown h3,
+.legal-markdown h4,
+.legal-markdown h5,
+.legal-markdown h6 {
+  color: var(--color-gold-text);
+}
+
 .legal-markdown h1 {
-  font-size: 1.25rem;
+  font-size: 1.75rem;
   margin: 0 0 1rem;
+  padding-bottom: 0.375rem;
+  border-bottom: 1px solid var(--color-line);
 }
 
 .legal-markdown h2 {
-  font-size: 1rem;
-  color: var(--color-gold-text);
+  font-size: 1.375rem;
   margin: 1.75rem 0 0.5rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.legal-markdown h3 {
+  font-size: 1.125rem;
+  margin: 1.25rem 0 0.5rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.legal-markdown h4 {
+  font-size: 1rem;
+  margin: 1rem 0 0.5rem;
+}
+
+.legal-markdown h5 {
+  font-size: 0.9375rem;
+  margin: 0.75rem 0 0.5rem;
+}
+
+.legal-markdown h6 {
+  font-size: 0.875rem;
+  margin: 0.75rem 0 0.5rem;
 }
 
 .legal-markdown p {
