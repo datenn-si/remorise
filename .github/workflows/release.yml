@@ -170,6 +170,6 @@ jobs:
           } >> notes-header.md
           gh release create "$GITHUB_REF_NAME" remorise-* SHA256SUMS.txt \
             --draft \
-            --title "Remorise $GITHUB_REF_NAME" \
+            --title "$GITHUB_REF_NAME" \
             --notes "$(cat notes-header.md)" \
             --generate-notes
