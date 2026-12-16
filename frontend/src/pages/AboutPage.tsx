@@ -36,7 +36,7 @@ export function AboutPage() {
         <section className="mt-6 space-y-3 text-sm leading-relaxed">
           <p>
             Remorise
-            は、ローカルLLMと会話するキャラクターアプリです。チャット、長期記憶、感情、好感度を一つの会話として保持します。記憶は時間とともに少しずつ忘れられ、会話の中で指摘されると思い出します。
+            は、ローカルLLMと会話するキャラクターチャットです。チャット、長期記憶、感情、好感度を一つの会話として保持します。記憶は時間とともに少しずつ忘れられ、会話の中で指摘されると思い出します。
           </p>
           <p>
             名前は Remember (you) + Memoria / Memorize +
