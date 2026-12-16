@@ -62,12 +62,18 @@ async def initialize_database(
         fts_sql = await connection.scalar(
             text("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'memories_fts'")
         )
+        # The triggers keep the index in sync while the app runs, so a
+        # full rebuild is only needed when the table is new, its
+        # definition changed, or its row count no longer matches the
+        # source (an empty or damaged index from an older build).
+        rebuild_fts = fts_sql is None
         if fts_sql and not _fts_definition_is_current(fts_sql):
             # The definition predates the current columns or still
             # carries the abolished content-history column (past
             # values are ordinary version rows now and are indexed
             # through their own content).
             await connection.execute(text("DROP TABLE memories_fts"))
+            rebuild_fts = True
         column_list = ", ".join(_FTS_COLUMNS)
         await connection.execute(
             text(
@@ -107,17 +113,28 @@ async def initialize_database(
                 """
             )
         )
-        await connection.execute(text("DELETE FROM memories_fts"))
-        await connection.execute(
-            text(
-                f"""
-                INSERT INTO memories_fts(rowid, {column_list})
-                SELECT id, content, COALESCE(keywords, ''),
-                       COALESCE(specific_terms, ''), category
-                FROM memories
-                """
+        if not rebuild_fts:
+            counts = (
+                await connection.execute(
+                    text(
+                        "SELECT (SELECT COUNT(*) FROM memories),"
+                        " (SELECT COUNT(*) FROM memories_fts)"
+                    )
+                )
+            ).one()
+            rebuild_fts = counts[0] != counts[1]
+        if rebuild_fts:
+            await connection.execute(text("DELETE FROM memories_fts"))
+            await connection.execute(
+                text(
+                    f"""
+                    INSERT INTO memories_fts(rowid, {column_list})
+                    SELECT id, content, COALESCE(keywords, ''),
+                           COALESCE(specific_terms, ''), category
+                    FROM memories
+                    """
+                )
             )
-        )
 
 
 async def get_db(request: Request) -> AsyncIterator[AsyncSession]:
