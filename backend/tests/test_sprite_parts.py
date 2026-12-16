@@ -347,3 +347,17 @@ def test_convert_character_preserves_depth_on_object_refs(tmp_path: Path) -> Non
         "depth": "rear",
     }
     assert converted["poses"]["arms-down"][0] == {"path": "body/lower.png", "x": 8, "y": 48}
+
+
+def test_convert_rejects_image_paths_outside_the_layers_directory(tmp_path: Path) -> None:
+    source = tmp_path / "hero"
+    source.mkdir()
+    write_character(source)
+    layers_path = source / "layers.json"
+    layers = json.loads(layers_path.read_text(encoding="utf-8"))
+    layers["poses"]["arms-down"][0] = "../../outside.png"
+    layers_path.write_text(json.dumps(layers), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="outside the layers directory"):
+        convert_character(source, tmp_path / "hero-parts")
+    assert not (tmp_path / "outside.png").exists()

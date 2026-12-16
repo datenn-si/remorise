@@ -333,6 +333,15 @@ def convert_character(
     report = ConversionReport()
 
     paths = collect_image_paths(layers)
+    images_root = images_directory.resolve()
+    if not images_root.is_relative_to(source_directory.resolve()):
+        raise ValueError("layers directory points outside the character directory")
+    output_root = output_images.resolve()
+    for relative in paths:
+        if not (images_directory / relative).resolve().is_relative_to(images_root):
+            raise ValueError(f"image path points outside the layers directory: {relative}")
+        if not (output_images / relative).resolve().is_relative_to(output_root):
+            raise ValueError(f"image path points outside the output directory: {relative}")
     images = _load_images(images_directory, paths)
     for relative, image in images.items():
         if image is None:

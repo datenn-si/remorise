@@ -220,3 +220,40 @@ async def test_model_is_served_stripped_and_gzipped(tmp_path: Path) -> None:
                 },
             )
             assert crossed.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_model_symlink_outside_the_character_folder_is_not_served(tmp_path: Path) -> None:
+    character_directory = write_character(tmp_path / "data")
+    outside = tmp_path / "outside.vrm"
+    outside.write_bytes(b"glTF-outside-model")
+    try:
+        (character_directory / "model.vrm").symlink_to(outside)
+    except OSError:
+        pytest.skip("symlinks are not available")
+    app = make_app(tmp_path)
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            model = await client.get("/api/character/model.vrm")
+            assert model.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_layers_symlink_outside_the_character_folder_is_not_served(tmp_path: Path) -> None:
+    character_directory = write_character(tmp_path / "data")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.png").write_bytes(b"secret")
+    try:
+        (character_directory / "layers").symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("symlinks are not available")
+    app = make_app(tmp_path)
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            asset = await client.get("/api/character/assets/secret.png")
+            assert asset.status_code == 404

@@ -110,8 +110,9 @@ def _accepts_gzip(request: Request) -> bool:
 
 @router.get("/model.vrm")
 async def get_character_model(request: Request) -> Response:
-    path = Path(request.app.state.character_directory) / MODEL_FILE_NAME
-    if not path.is_file():
+    character_directory = Path(request.app.state.character_directory).resolve()
+    path = (character_directory / MODEL_FILE_NAME).resolve()
+    if not path.is_relative_to(character_directory) or not path.is_file():
         raise HTTPException(status_code=404, detail={"code": "character_model_not_found"})
     stat = path.stat()
     # The model is tens of megabytes on a phone link, so it is
@@ -138,9 +139,14 @@ async def get_character_model(request: Request) -> Response:
 
 @router.get("/assets/{asset_path:path}")
 async def get_character_asset(asset_path: str, request: Request) -> Response:
+    character_directory = Path(request.app.state.character_directory).resolve()
     asset_directory = Path(request.app.state.character_asset_directory).resolve()
     path = (asset_directory / asset_path).resolve()
-    if not path.is_relative_to(asset_directory) or not path.is_file():
+    if (
+        not asset_directory.is_relative_to(character_directory)
+        or not path.is_relative_to(asset_directory)
+        or not path.is_file()
+    ):
         raise HTTPException(status_code=404, detail={"code": "character_asset_not_found"})
     return _file_response(path, request)
 
