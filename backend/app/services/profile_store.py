@@ -1,4 +1,4 @@
-"""The user profile store: name, gender, and birthday.
+"""The user profile store: name, its reading, gender, and birthday.
 
 These basic facts are not long-term memories. They sit in a
 dedicated single-row table, outside the forgetting lifecycle and
@@ -79,17 +79,23 @@ def profile_payload(profile: UserProfile) -> dict:
             birthday = f"{profile.birthday_month:02d}-{profile.birthday_day:02d}"
     return {
         "name": profile.name,
+        "name_reading": profile.name_reading,
         "gender": profile.gender,
         "birthday": birthday,
     }
 
 
 def profile_lines(profile: UserProfile) -> list[str]:
-    return [
+    lines = [
         f"名前: {profile.name or '未登録'}",
         f"性別: {profile.gender or '未登録'}",
         f"誕生日: {birthday_text(profile) or '未登録'}",
     ]
+    if profile.name and profile.name_reading:
+        lines.append(f"ユーザーの名前の読み方は「{profile.name_reading}」です。")
+    elif profile.name:
+        lines.append("ユーザーの名前の読み方は知らない。推測しないこと。")
+    return lines
 
 
 def is_birthday_today(profile: UserProfile, today: date) -> bool:
@@ -131,7 +137,7 @@ async def agent_update_profile(session: AsyncSession, arguments: dict) -> dict:
             parsed = parse_birthday(arguments["birthday"])
             assert parsed is not None
             row.birthday_year, row.birthday_month, row.birthday_day = parsed
-    for key in ("name", "gender"):
+    for key in ("name", "name_reading", "gender"):
         if key not in arguments:
             continue
         raw = arguments[key]

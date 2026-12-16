@@ -7,6 +7,7 @@ export type InitialState = {
 
 export type CharacterProfile = {
   name: string;
+  name_reading: string;
   profile: string;
   personality: string[];
   speech_style: string;

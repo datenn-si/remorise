@@ -6,6 +6,7 @@ import { CharacterStatus } from './CharacterStatus';
 function profile(overrides: Partial<CharacterProfile> = {}): CharacterProfile {
   return {
     name: 'レモラ',
+    name_reading: 'れもら',
     profile: 'みんなに人気のケモミミの生えた魚娘。',
     personality: ['元気ハツラツ', '好奇心旺盛', 'おっちょこちょい'],
     speech_style:

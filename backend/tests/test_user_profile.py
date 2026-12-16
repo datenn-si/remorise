@@ -43,6 +43,7 @@ async def test_profile_get_or_create_and_partial_updates(tmp_path: Path) -> None
         assert result["ok"] is True
         assert result["profile"] == {
             "name": "タロウ",
+            "name_reading": None,
             "gender": None,
             "birthday": "1990-04-03",
         }
@@ -64,6 +65,27 @@ async def test_profile_get_or_create_and_partial_updates(tmp_path: Path) -> None
         assert profile.name is None
         assert profile.gender == "男性"
         assert profile.birthday_month == 4
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_profile_name_reading_round_trip_and_lines(tmp_path: Path) -> None:
+    engine, factory = await make_factory(tmp_path)
+    async with factory() as session:
+        await profile_store.agent_update_profile(session, {"name": "太郎"})
+        profile = await profile_store.get_profile(session)
+        lines = profile_store.profile_lines(profile)
+        assert lines[0] == "名前: 太郎"
+        assert "ユーザーの名前の読み方は知らない。推測しないこと。" in lines
+        result = await profile_store.agent_update_profile(session, {"name_reading": "たろう"})
+        assert result["profile"]["name_reading"] == "たろう"
+        profile = await profile_store.get_profile(session)
+        lines = profile_store.profile_lines(profile)
+        assert lines[0] == "名前: 太郎"
+        assert "ユーザーの名前の読み方は「たろう」です。" in lines
+        await profile_store.agent_update_profile(session, {"name_reading": None})
+        profile = await profile_store.get_profile(session)
+        assert profile.name_reading is None
     await engine.dispose()
 
 
@@ -160,6 +182,7 @@ def test_profile_lines_render_unset_fields() -> None:
         "名前: タロウ",
         "性別: 男性",
         "誕生日: 1990年4月3日",
+        "ユーザーの名前の読み方は知らない。推測しないこと。",
     ]
 
 
@@ -237,7 +260,12 @@ async def test_update_profile_tool_commits_with_stage_a(tmp_path: Path) -> None:
             response(
                 tool_call(
                     "update_profile",
-                    {"name": "タロウ", "gender": "男性", "birthday": "04-03"},
+                    {
+                        "name": "太郎",
+                        "name_reading": "たろう",
+                        "gender": "男性",
+                        "birthday": "04-03",
+                    },
                 )
             ),
             response(
@@ -252,7 +280,8 @@ async def test_update_profile_tool_commits_with_stage_a(tmp_path: Path) -> None:
     await run_agent(factory, client, commit=True)
     async with factory() as session:
         profile = await profile_store.get_profile(session)
-        assert profile.name == "タロウ"
+        assert profile.name == "太郎"
+        assert profile.name_reading == "たろう"
         assert profile.gender == "男性"
         assert profile.birthday_year is None
         assert (profile.birthday_month, profile.birthday_day) == (4, 3)
@@ -360,7 +389,8 @@ def test_system_prompt_includes_profile_and_birthday_notice() -> None:
         user_profile=profile,
         birthday_today=True,
     )
-    assert "ユーザーについて: 名前: タロウ / 性別: 未登録 / 誕生日: 4月3日" in prompt
+    expected = "ユーザーについて: 名前: タロウ / 性別: 未登録 / 誕生日: 4月3日"
+    assert expected in prompt
     assert "今日はユーザーの誕生日です。" in prompt
     plain = build_system_prompt(character, make_state(), summary=None)
     assert "ユーザーについて" not in plain

@@ -188,18 +188,20 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "function": {
             "name": "update_profile",
             "description": (
-                "ユーザーの基本情報（名前・性別・誕生日）を専用の記録へ登録・変更する。"
+                "ユーザーの基本情報（名前・名前の読み方・性別・誕生日）を専用の記録へ登録・変更する。"
                 "これらは通常の記憶とは別の、忘却されない記録であり、"
                 "save_memory では保存しない。送った項目だけが更新され、"
                 "null を送るとその項目を消去する。誕生日は年まで分かる場合は"
                 "YYYY-MM-DD、年が分からない場合は MM-DD の形で送る"
                 "（YYYY年M月D日・M月D日やスラッシュ区切りでも受け付ける）。"
                 "ユーザーが明示的に述べた場合だけ使い、推測で埋めてはいけない。"
+                "名前の読み方も、本人が明示した場合だけ登録し、推測で足してはいけない。"
             ),
             "parameters": {
                 "type": "object",
                 "properties": {
                     "name": {"type": ["string", "null"]},
+                    "name_reading": {"type": ["string", "null"]},
                     "gender": {"type": ["string", "null"]},
                     "birthday": {"type": ["string", "null"]},
                 },
@@ -251,11 +253,12 @@ _SYSTEM_PROMPT = (
     "最後に finish_selection を呼び、キャラクターへ渡す記憶と、時期を聞き返してほしい"
     "仮置き記憶を選んでください。"
     "検索行為やアプリの操作そのものは記憶として保存しないでください。"
-    "ユーザーの基本情報（名前・性別・誕生日）は、通常の記憶とは別の専用の記録に保持します。"
+    "ユーザーの基本情報（名前・名前の読み方・性別・誕生日）は、通常の記憶とは別の専用の記録に保持します。"
     "これらを覚えたり変更したりする場合は、save_memory ではなく update_profile を使ってください。"
-    "最新発言でユーザーが名前・性別・誕生日を述べたら、"
+    "最新発言でユーザーが名前・名前の読み方・性別・誕生日を述べたら、"
     "その場で update_profile を呼んで記録してください。"
     "記録と変更は、ユーザーが明示的に述べた内容に基づく場合だけに行い、推測で埋めてはいけません。"
+    "名前の読み方も、本人が明示した場合だけ登録し、推測で足してはいけません。"
     "ユーザーが内容を訂正した場合は、新しい内容で上書きしてください。"
     "これらは慎重に扱う情報です。"
     "言葉の使い方: キャラクターのことは「キャラクター」、"
@@ -411,7 +414,9 @@ async def _execute_tool(
         )
     if name == "update_profile":
         updates = {
-            key: arguments[key] for key in ("name", "gender", "birthday") if key in arguments
+            key: arguments[key]
+            for key in ("name", "name_reading", "gender", "birthday")
+            if key in arguments
         }
         return await profile_store.agent_update_profile(session, updates)
     if name == "confirm_period":

@@ -68,8 +68,11 @@ def _character_heading(character: CharacterConfig) -> str:
     if character.appearance.strip():
         basics_section += f"容姿: {character.appearance}\n"
     pronouns = f"一人称: {character.first_person} / 二人称: {character.second_person}"
+    reading = character.name_reading.strip()
+    reading_line = f"あなたの名前の読み方は「{reading}」です。\n" if reading else ""
     return (
         f"あなたは{character.name}として会話します。\n"
+        f"{reading_line}"
         f"プロフィール: {character.profile}\n"
         f"性格: {personality}\n"
         f"{speech_style_line}{sentence_endings_line}{pronouns}\n"
