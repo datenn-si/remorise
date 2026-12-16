@@ -1,7 +1,7 @@
 import { act, render, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { version } from '../../package.json';
+const version = __APP_VERSION__;
 import { getCharacterTerms } from '../services/character';
 import { AboutPage } from './AboutPage';
 

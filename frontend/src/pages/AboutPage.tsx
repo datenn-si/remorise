@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
-import { version } from '../../package.json';
+const version = __APP_VERSION__;
 import { useCharacterTerms } from '../hooks/useCharacterTerms';
 import { getPreferences, subscribePreferences } from '../lib/preferences';
 import { buttonClass } from '../lib/ui';
