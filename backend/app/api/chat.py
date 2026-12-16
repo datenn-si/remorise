@@ -30,6 +30,7 @@ from app.services.context_budget import message_token_text, with_model_count
 from app.services.context_manager import (
     build_system_prompt,
     count_tokens,
+    count_tokens_many,
     elapsed_since_text,
     format_current_time,
     history_as_messages,
@@ -132,8 +133,12 @@ async def _apply_handover_limits(
     resident_kept = [
         item for item in resident if all(item.memory.id != other.memory.id for other in latest)
     ]
-    latest_tokens = [await count_tokens(memory_line(item), settings) for item in latest]
-    resident_tokens = [await count_tokens(memory_line(item), settings) for item in resident_kept]
+    counted = await count_tokens_many(
+        [memory_line(item) for item in latest] + [memory_line(item) for item in resident_kept],
+        settings,
+    )
+    latest_tokens = counted[: len(latest)]
+    resident_tokens = counted[len(latest) :]
 
     def rendered() -> int:
         return sum(latest_tokens) + sum(resident_tokens)
@@ -229,12 +234,39 @@ async def _prepare_turn(
         user_message = await session.get(Message, user_message_id)
         if user_message is None:
             raise RuntimeError("user_message_missing")
-        rows = list(
-            (
-                await session.scalars(
-                    select(Message).where(Message.archived_at.is_(None)).order_by(Message.id.asc())
-                )
-            ).all()
+        summary = await session.scalar(
+            select(Summary)
+            .where(Summary.active.is_(True), Summary.archived_at.is_(None))
+            .order_by(Summary.id.desc())
+        )
+        # Only the unsummarized window reaches stage C; stages A and B
+        # read just the last few user/assistant rows, and the elapsed
+        # notice needs only the previous row's time. Loading the whole
+        # unarchived history to discard most of it is the waste.
+        rows_query = select(Message).where(Message.archived_at.is_(None))
+        if summary:
+            rows_query = rows_query.where(Message.id > summary.end_message_id)
+        rows = list((await session.scalars(rows_query.order_by(Message.id.asc()))).all())
+        tail_rows = list(
+            reversed(
+                (
+                    await session.scalars(
+                        select(Message)
+                        .where(
+                            Message.archived_at.is_(None),
+                            Message.role.in_(("user", "assistant")),
+                        )
+                        .order_by(Message.id.desc())
+                        .limit(7)
+                    )
+                ).all()
+            )
+        )
+        previous_created_at = await session.scalar(
+            select(Message.created_at)
+            .where(Message.archived_at.is_(None), Message.id < user_message.id)
+            .order_by(Message.id.desc())
+            .limit(1)
         )
         state = await get_state_with_decay(session, settings)
         resident = await resident_memories(session, settings, before_message_id=user_message_id)
@@ -299,7 +331,7 @@ async def _prepare_turn(
                     session,
                     user_message,
                     state,
-                    rows,
+                    tail_rows,
                     resident=resident,
                     delivered=delivered,
                     notification=notification,
@@ -325,7 +357,7 @@ async def _prepare_turn(
                 settings,
                 question=user_message.content,
                 state=state,
-                recent_messages=[row for row in rows if row.id != user_message.id],
+                recent_messages=[row for row in tail_rows if row.id != user_message.id],
                 state_history_lines=state_history_lines(history_rows),
                 session_factory=session_factory,
                 message_id=user_message.id,
@@ -362,7 +394,7 @@ async def _prepare_turn(
                 session,
                 user_message,
                 state,
-                rows,
+                tail_rows,
                 resident=resident,
                 delivered=delivered,
                 notification=notification,
@@ -379,15 +411,11 @@ async def _prepare_turn(
             # Legacy turns have no stored disclosure. Still bound whatever
             # resident set stage C would otherwise receive in full.
             delivered, resident = await _apply_handover_limits(settings, delivered, resident)
-        summary = await session.scalar(
-            select(Summary)
-            .where(Summary.active.is_(True), Summary.archived_at.is_(None))
-            .order_by(Summary.id.desc())
-        )
         now_local = datetime.now().astimezone()
-        previous_rows = [row for row in rows if row.id < user_message.id]
         elapsed_text = (
-            elapsed_since_text(previous_rows[-1].created_at, now_local) if previous_rows else None
+            elapsed_since_text(previous_created_at, now_local)
+            if previous_created_at is not None
+            else None
         )
         system_prompt = build_system_prompt(
             request.app.state.character,
@@ -402,12 +430,9 @@ async def _prepare_turn(
             user_profile=profile,
             birthday_today=birthday_today,
         )
-        recent_rows = rows
-        if summary:
-            recent_rows = [row for row in rows if row.id > summary.end_message_id]
         llm_messages = [
             {"role": "system", "content": system_prompt},
-            *history_as_messages(recent_rows),
+            *history_as_messages(rows),
         ]
     return _TurnPrep(
         llm_messages=llm_messages,

@@ -1,7 +1,7 @@
 import logging
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
@@ -20,25 +20,23 @@ async def invalidate_summaries_with_archived_ranges(session: AsyncSession) -> in
     and the two stay separate. Returns how many summaries were
     invalidated.
     """
-    summaries = list(
-        (await session.scalars(select(Summary).where(Summary.archived_at.is_(None)))).all()
+    remaining = exists(
+        select(Message.id).where(
+            Message.id >= Summary.start_message_id,
+            Message.id <= Summary.end_message_id,
+            Message.archived_at.is_(None),
+        )
     )
-    invalidated = 0
+    summaries = list(
+        (
+            await session.scalars(select(Summary).where(Summary.archived_at.is_(None), ~remaining))
+        ).all()
+    )
     archived_at = utc_now()
     for summary in summaries:
-        remaining = await session.scalar(
-            select(Message.id)
-            .where(
-                Message.id >= summary.start_message_id,
-                Message.id <= summary.end_message_id,
-                Message.archived_at.is_(None),
-            )
-            .limit(1)
-        )
-        if remaining is None:
-            summary.archived_at = archived_at
-            summary.active = False
-            invalidated += 1
+        summary.archived_at = archived_at
+        summary.active = False
+    invalidated = len(summaries)
     if invalidated:
         await session.commit()
     return invalidated
