@@ -178,11 +178,20 @@ export function buildTimeline(
   const orderedJobs = [...jobs].sort((a, b) =>
     a.created_at === b.created_at ? a.id - b.id : a.created_at < b.created_at ? -1 : 1,
   );
+  // Messages stand in chronological order, so the owner lookup is a
+  // binary search over the timed ones instead of a full scan per job
+  // (this rebuild runs on every streamed token in debug mode).
+  const timedMessages = messages.filter((message) => message.createdAt !== undefined);
+  const messageIndexById = new Map(messages.map((message, index) => [message.id, index]));
   for (const job of orderedJobs) {
-    let owner: DisplayMessage | undefined;
-    for (const message of messages) {
-      if (message.createdAt !== undefined && message.createdAt <= job.created_at) owner = message;
+    let low = 0;
+    let high = timedMessages.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (timedMessages[mid].createdAt! <= job.created_at) low = mid + 1;
+      else high = mid;
     }
+    const owner = low > 0 ? timedMessages[low - 1] : undefined;
     let bucket: Extract<Slot, { kind: 'pipeline' }>;
     if (owner === undefined) {
       if (!leadingBucket) {
@@ -193,7 +202,7 @@ export function buildTimeline(
     } else if (owner.role === 'assistant') {
       bucket = bucketAfterMessage.get(owner.id)!;
     } else {
-      const replyIndex = messages.indexOf(owner) + 1;
+      const replyIndex = (messageIndexById.get(owner.id) ?? -1) + 1;
       const reply = messages[replyIndex];
       if (reply?.role === 'assistant') {
         bucket = bucketAfterMessage.get(reply.id)!;
@@ -288,15 +297,22 @@ function slotOwnerId(slot: Slot): number | null {
 function insertSummaries(slots: Slot[], summaries: TimelineSummary[]): Slot[] {
   if (summaries.length === 0) return slots;
   const byPosition = new Map<number, TimelineSummary[]>();
+  // Slot owner ids stand in message order (nulls aside), so each
+  // summary's position is a binary search over the owners present.
+  const owners: { index: number; owner: number }[] = [];
+  slots.forEach((slot, index) => {
+    const owner = slotOwnerId(slot);
+    if (owner !== null) owners.push({ index, owner });
+  });
   for (const summary of summaries) {
-    let position = -1;
-    for (let index = slots.length - 1; index >= 0; index -= 1) {
-      const owner = slotOwnerId(slots[index]);
-      if (owner !== null && owner <= summary.end_message_id) {
-        position = index + 1;
-        break;
-      }
+    let low = 0;
+    let high = owners.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (owners[mid].owner <= summary.end_message_id) low = mid + 1;
+      else high = mid;
     }
+    let position = low > 0 ? owners[low - 1].index + 1 : -1;
     if (position === -1) {
       const firstMessage = slots.findIndex(
         (slot) => slot.kind === 'entry' && slot.entry.type === 'message',
