@@ -14,6 +14,7 @@ class InitialState(BaseModel):
 
 class CharacterConfig(BaseModel):
     name: str
+    name_reading: str = ""
     profile: str = ""
     personality: list[str] = Field(default_factory=list)
     speech_style: str = ""

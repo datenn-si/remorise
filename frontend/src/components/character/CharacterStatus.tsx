@@ -28,6 +28,7 @@ export function CharacterStatus({
               {profile.personality.join('、')}
             </p>
           )}
+          <Info label="名前の読み方" value={profile.name_reading} />
           <Info label="話し方" value={profile.speech_style} />
           <Info label="語尾の例" value={profile.sentence_endings} />
           <Info label="一人称" value={profile.first_person} />

@@ -280,7 +280,7 @@ async def test_v3_database_migrates_to_v4_keeping_messages(tmp_path) -> None:
     await _stamp(engine, 3)
     factory = async_sessionmaker(engine, expire_on_commit=False)
     await initialize_database(engine, factory)
-    assert await _version(engine) == 4
+    assert await _version(engine) == 5
     async with engine.connect() as connection:
         columns = {row[1] for row in await connection.execute(text("PRAGMA table_info(messages)"))}
         tables = set(

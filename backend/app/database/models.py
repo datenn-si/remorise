@@ -317,7 +317,8 @@ class StateHistory(Base):
 class UserProfile(Base):
     """The user's basic facts, kept apart from long-term memory.
 
-    Name, gender, and birthday live in this single row instead of
+    Name, its reading, gender, and birthday live in this single row
+    instead of
     the memories table: they are never forgotten, never pass the
     disclosure gate, and are handed to every stage of every turn.
     Only stage A edits them, through its profile tool, on the
@@ -330,6 +331,7 @@ class UserProfile(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
     name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    name_reading: Mapped[str | None] = mapped_column(String(200), nullable=True)
     gender: Mapped[str | None] = mapped_column(String(100), nullable=True)
     birthday_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     birthday_month: Mapped[int | None] = mapped_column(Integer, nullable=True)

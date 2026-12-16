@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 # database was just built by create_all from these definitions, so it
 # is stamped at SCHEMA_VERSION without running steps. A database
 # stamped by an older build runs the steps from that version.
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 Migration = Callable[[AsyncConnection], Awaitable[None]]
 
@@ -127,10 +127,25 @@ async def _migrate_v3_to_v4(connection: AsyncConnection) -> None:
     await connection.execute(text("DROP TABLE IF EXISTS conversations"))
 
 
+async def _migrate_v4_to_v5(connection: AsyncConnection) -> None:
+    """Add the reading of the user's name to the profile row.
+
+    ``create_all`` runs before this step and already builds the table
+    with the column, so a database stamped below v5 can meet the new
+    shape; only add the column when it is missing.
+    """
+    columns = {row[1] for row in await connection.execute(text("PRAGMA table_info(user_profile)"))}
+    if "name_reading" not in columns:
+        await connection.execute(
+            text("ALTER TABLE user_profile ADD COLUMN name_reading VARCHAR(200)")
+        )
+
+
 MIGRATIONS: dict[int, Migration] = {
     1: _migrate_v1_to_v2,
     2: _migrate_v2_to_v3,
     3: _migrate_v3_to_v4,
+    4: _migrate_v4_to_v5,
 }
 
 
