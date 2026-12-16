@@ -16,7 +16,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
@@ -798,30 +798,46 @@ async def resident_memories(
         .order_by(Summary.id.desc())
     )
     window_start = summary.end_message_id if summary else 0
+    # Rank each memory's links so only its latest one survives, then
+    # let the limit cut in SQL instead of loading every link in the
+    # window to dedupe and cap in Python.
+    ranked = (
+        select(
+            MessageMemoryLink.id.label("link_id"),
+            func.row_number()
+            .over(
+                partition_by=MessageMemoryLink.memory_id,
+                order_by=(
+                    MessageMemoryLink.message_id.desc(),
+                    MessageMemoryLink.id.desc(),
+                ),
+            )
+            .label("rank"),
+        )
+        .join(Memory, Memory.id == MessageMemoryLink.memory_id)
+        .join(Message, Message.id == MessageMemoryLink.message_id)
+        .where(
+            MessageMemoryLink.message_id > window_start,
+            MessageMemoryLink.message_id < before_message_id,
+            Message.archived_at.is_(None),
+            Memory.is_active.is_(True),
+        )
+        .subquery()
+    )
     rows = (
         await session.execute(
             select(MessageMemoryLink, Memory)
             .join(Memory, Memory.id == MessageMemoryLink.memory_id)
-            .join(Message, Message.id == MessageMemoryLink.message_id)
-            .where(
-                MessageMemoryLink.message_id > window_start,
-                MessageMemoryLink.message_id < before_message_id,
-                Message.archived_at.is_(None),
-                Memory.is_active.is_(True),
-            )
+            .join(ranked, ranked.c.link_id == MessageMemoryLink.id)
+            .where(ranked.c.rank == 1)
             .order_by(MessageMemoryLink.message_id.desc(), MessageMemoryLink.id.desc())
+            .limit(settings.memory_resident_max_items)
         )
     ).all()
-    resident: list[DeliveredMemory] = []
-    seen: set[int] = set()
-    for link, memory in rows:
-        if memory.id in seen:
-            continue
-        seen.add(memory.id)
-        resident.append(DeliveredMemory(memory, "recall" if link.delivery == "recall" else "hit"))
-        if len(resident) >= settings.memory_resident_max_items:
-            break
-    return resident
+    return [
+        DeliveredMemory(memory, "recall" if link.delivery == "recall" else "hit")
+        for link, memory in rows
+    ]
 
 
 async def record_links(
