@@ -367,7 +367,6 @@ def test_unstamped_data_moves_only_official_database_files(tmp_path) -> None:
     data = tmp_path / "data"
     remora = data / "characters" / "remora"
     remora.mkdir(parents=True)
-    (remora / "character.json").write_text('{"name":"Old"}', encoding="utf-8")
     (remora / "layers.json").write_text("{}", encoding="utf-8")
     (remora / "remorise.db").write_bytes(b"remora-db")
     (remora / "remorise.dev.db").write_bytes(b"remora-profile")
@@ -395,13 +394,28 @@ def test_unstamped_data_moves_only_official_database_files(tmp_path) -> None:
     assert not (remora / "remorise.db").exists()
     assert not (remora / "remorise.dev.db").exists()
     assert not (mika / "remorise.db").exists()
-    assert (remora / "character.json").read_text(encoding="utf-8") == '{"name":"Old"}'
     assert (remora / "layers.json").read_text(encoding="utf-8") == "{}"
     assert (remora / "remorise.db-journal").read_bytes() == b"journal"
     assert (remora / "notes.txt").read_text(encoding="utf-8") == "stay"
     assert (mika / "terms.md").read_text(encoding="utf-8") == "terms"
     assert (sample / "remorise.db").read_bytes() == b"sample-db"
     assert (notes / "remorise.db").read_bytes() == b"notes-db"
+    assert (data / "version").read_text(encoding="utf-8").strip() == APP_VERSION
+
+
+def test_user_character_with_official_id_does_not_move(tmp_path) -> None:
+    bundled = tmp_path / "bundled"
+    write_profile(bundled / "remora", "Remora")
+    data = tmp_path / "data"
+    old = data / "characters" / "remora"
+    old.mkdir(parents=True)
+    (old / "character.json").write_text("{}", encoding="utf-8")
+    (old / "remorise.db").write_bytes(b"user-db")
+
+    prepare_character_data(data, bundled)
+
+    assert (old / "remorise.db").read_bytes() == b"user-db"
+    assert not (data / "official_characters").exists()
     assert (data / "version").read_text(encoding="utf-8").strip() == APP_VERSION
 
 
@@ -451,7 +465,6 @@ async def test_startup_moves_an_unstamped_official_database(tmp_path: Path) -> N
     data_directory = tmp_path / "data"
     old = data_directory / "characters" / "remora"
     old.mkdir(parents=True)
-    (old / "character.json").write_text('{"name":"Old Remora"}', encoding="utf-8")
     (old / "layers.json").write_text("{}", encoding="utf-8")
     default_db = old / "remorise.db"
     sqlite3.connect(default_db).close()
@@ -472,7 +485,6 @@ async def test_startup_moves_an_unstamped_official_database(tmp_path: Path) -> N
         assert moved.is_file()
         assert not default_db.exists()
         assert moved_profile.read_bytes() == profile_bytes
-        assert (old / "character.json").read_text(encoding="utf-8") == '{"name":"Old Remora"}'
         assert (old / "layers.json").read_text(encoding="utf-8") == "{}"
         assert (kept / "remorise.db").read_bytes() == b"user-db"
         assert (data_directory / "version").read_text(encoding="utf-8").strip() == APP_VERSION

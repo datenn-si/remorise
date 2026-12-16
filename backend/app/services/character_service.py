@@ -147,8 +147,10 @@ def move_legacy_official_databases(
 
     Callers gate this on a missing version stamp. For each bundled
     official character, database files move from ``characters/<id>/``
-    only when ``official_characters/<id>/`` has none yet. Definition
-    files stay behind.
+    only when ``official_characters/<id>/`` has none yet and the data
+    side carries no ``character.json``; a definition file there means
+    the user made their own character with that ID. Definition files
+    stay behind.
     """
     if not bundled_characters_directory.is_dir():
         return
@@ -158,6 +160,8 @@ def move_legacy_official_databases(
         if not (child / "character.json").is_file():
             continue
         old = data_directory / "characters" / child.name
+        if (old / "character.json").is_file():
+            continue
         new = data_directory / "official_characters" / child.name
         old_files = _character_database_files(old)
         if not old_files or _character_database_files(new):
