@@ -52,15 +52,14 @@ def default_data_directory() -> Path:
 # official_characters/<id>/ folder.
 DEFAULT_CHARACTER_ID = "remora"
 
+
 # The single source is the VERSION file at the repository root; the
 # data-directory version file records this. That file's absence is
 # what identifies a v0.1.0 data directory, the only time
 # official-character databases are moved.
 def _app_version() -> str:
     try:
-        return (Path(__file__).resolve().parents[2] / "VERSION").read_text(
-            encoding="utf-8"
-        ).strip()
+        return (Path(__file__).resolve().parents[2] / "VERSION").read_text(encoding="utf-8").strip()
     except OSError:
         from importlib.metadata import version
 
