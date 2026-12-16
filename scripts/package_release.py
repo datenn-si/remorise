@@ -102,7 +102,7 @@ def main() -> int:
     shutil.copytree(ROOT / "launcher" / "assets", launcher_dir / "assets", ignore=IGNORE)
     for name in ("pyproject.toml", "uv.lock", "README.md"):
         shutil.copy2(ROOT / "launcher" / name, launcher_dir / name)
-    for name in ("prod.py", "dev.py", "LICENSE", "CREDIT.md"):
+    for name in ("prod.py", "dev.py", "LICENSE", "CREDIT.md", "VERSION"):
         shutil.copy2(ROOT / name, staging / name)
     shutil.copy2(ROOT / "packaging" / "README.txt", staging / "README.txt")
 

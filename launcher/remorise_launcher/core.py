@@ -484,13 +484,10 @@ def current_version(root: Path = ROOT) -> str | None:
     match = re.fullmatch(r"remorise-(\d+\.\d+\.\d+)", root.name)
     if match:
         return match.group(1)
-    config = root / "backend" / "app" / "config.py"
     try:
-        text = config.read_text(encoding="utf-8")
+        return (root / "VERSION").read_text(encoding="utf-8").strip() or None
     except OSError:
         return None
-    match = re.search(r'APP_VERSION = "([0-9.]+)"', text)
-    return match.group(1) if match else None
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
