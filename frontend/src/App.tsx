@@ -26,6 +26,8 @@ const importMemoriesPage = () =>
   import('./pages/MemoriesPage').then((module) => ({ default: module.MemoriesPage }));
 const importPipelinePage = () =>
   import('./pages/PipelinePage').then((module) => ({ default: module.PipelinePage }));
+const importRawLogsPage = () =>
+  import('./pages/RawLogsPage').then((module) => ({ default: module.RawLogsPage }));
 const importSpriteDebugPage = () =>
   import('./pages/SpriteDebugPage').then((module) => ({ default: module.SpriteDebugPage }));
 const importVrmDebugPage = () =>
@@ -38,6 +40,7 @@ const ROUTE_IMPORTERS = [
   importLegalPage,
   importMemoriesPage,
   importPipelinePage,
+  importRawLogsPage,
   importSpriteDebugPage,
   importVrmDebugPage,
 ];
@@ -79,6 +82,7 @@ const CreditPage = lazyWithRetry(() =>
 );
 const MemoriesPage = lazyWithRetry(importMemoriesPage);
 const PipelinePage = lazyWithRetry(importPipelinePage);
+const RawLogsPage = lazyWithRetry(importRawLogsPage);
 const SpriteDebugPage = lazyWithRetry(importSpriteDebugPage);
 const VrmDebugPage = lazyWithRetry(importVrmDebugPage);
 
@@ -135,6 +139,14 @@ function ChatShell() {
                 element={
                   <DebugGate>
                     <PipelinePage />
+                  </DebugGate>
+                }
+              />
+              <Route
+                path="/raw-logs"
+                element={
+                  <DebugGate>
+                    <RawLogsPage />
                   </DebugGate>
                 }
               />
