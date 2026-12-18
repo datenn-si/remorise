@@ -115,6 +115,7 @@ async def assert_settled(app: FastAPI, client: httpx.AsyncClient) -> None:
         if app.state.generation_lock.locked():
             return False
         status = (await client.get("/api/chat/inference-status")).json()
+        status.pop("model_status", None)
         return status == IDLE
 
     await wait_until(settled)

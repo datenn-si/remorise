@@ -74,7 +74,9 @@ async def test_inference_status_wins_over_the_catch_all(tmp_path) -> None:
     app = make_app(tmp_path, make_dist(tmp_path))
     response = await get(app, "/api/chat/inference-status")
     assert response.status_code == 200
-    assert response.json() == {
+    body = response.json()
+    assert body.pop("model_status") in {"loading", "unavailable"}
+    assert body == {
         "active": None,
         "background_kind": None,
         "foreground_waiting": False,

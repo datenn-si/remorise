@@ -22,6 +22,7 @@ export type InferenceStatus = {
   background_kind: string | null;
   foreground_waiting: boolean;
   foreground_phase: 'thinking' | 'speaking' | null;
+  model_status: 'loading' | 'ready' | 'unavailable';
 };
 
 export type ToolDebug = {

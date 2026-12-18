@@ -895,4 +895,11 @@ async def get_history(
 @router.get("/inference-status", response_model=InferenceStatusResponse)
 async def get_inference_status(request: Request) -> InferenceStatusResponse:
     activity: InferenceActivity = request.app.state.inference_activity
-    return InferenceStatusResponse(**activity.snapshot())
+    warmup = getattr(request.app.state, "model_warmup", None)
+    if getattr(request.app.state, "model_ready", False):
+        model_status = "ready"
+    elif warmup is not None and not warmup.done():
+        model_status = "loading"
+    else:
+        model_status = "unavailable"
+    return InferenceStatusResponse(**activity.snapshot(), model_status=model_status)

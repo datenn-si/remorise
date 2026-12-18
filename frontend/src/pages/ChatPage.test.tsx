@@ -282,6 +282,7 @@ describe('ChatPage sprite/message overlap', () => {
         background_kind: 'summary',
         foreground_waiting: false,
         foreground_phase: null,
+        model_status: 'ready',
       };
       rerender(page());
       await act(async () => {});
@@ -292,6 +293,7 @@ describe('ChatPage sprite/message overlap', () => {
         background_kind: null,
         foreground_waiting: false,
         foreground_phase: null,
+        model_status: 'ready',
       };
       rerender(page());
       await act(async () => {});

@@ -167,18 +167,21 @@ describe('showsBackgroundThinking', () => {
     background_kind: 'summary',
     foreground_waiting: false,
     foreground_phase: null,
+    model_status: 'ready',
   };
   const foreground: InferenceStatus = {
     active: 'foreground',
     background_kind: null,
     foreground_waiting: false,
     foreground_phase: 'speaking',
+    model_status: 'ready',
   };
   const idle: InferenceStatus = {
     active: null,
     background_kind: null,
     foreground_waiting: false,
     foreground_phase: null,
+    model_status: 'ready',
   };
 
   it('shows nothing before the first status arrives', () => {
@@ -212,6 +215,7 @@ describe('showsRemoteSpeaking', () => {
     background_kind: null,
     foreground_waiting: false,
     foreground_phase: 'speaking',
+    model_status: 'ready',
   };
   const thinking: InferenceStatus = { ...speaking, foreground_phase: 'thinking' };
 
