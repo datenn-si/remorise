@@ -28,6 +28,7 @@ describe('SettingsPage', () => {
       background_kind: null,
       foreground_waiting: false,
       foreground_phase: 'thinking',
+      model_status: 'ready',
     });
     const toggle = within(container).getByLabelText(/デバッグモード/) as HTMLInputElement;
     expect(toggle.disabled).toBe(true);

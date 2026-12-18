@@ -13,18 +13,21 @@ const background: InferenceStatus = {
   background_kind: 'summary',
   foreground_waiting: false,
   foreground_phase: null,
+  model_status: 'ready',
 };
 const foreground: InferenceStatus = {
   active: 'foreground',
   background_kind: null,
   foreground_waiting: false,
   foreground_phase: 'thinking',
+  model_status: 'ready',
 };
 const idle: InferenceStatus = {
   active: null,
   background_kind: null,
   foreground_waiting: false,
   foreground_phase: null,
+  model_status: 'ready',
 };
 
 beforeEach(() => {

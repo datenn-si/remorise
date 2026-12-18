@@ -46,6 +46,7 @@ class InferenceStatusResponse(BaseModel):
     """
 
     active: Literal["foreground", "background"] | None
+    model_status: Literal["loading", "ready", "unavailable"] = "ready"
     background_kind: str | None
     foreground_waiting: bool
     foreground_phase: Literal["thinking", "speaking"] | None = None

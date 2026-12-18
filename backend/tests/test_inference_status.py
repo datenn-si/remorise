@@ -120,12 +120,16 @@ async def test_inference_status_endpoint_reports_tracker_state(tmp_path: Path) -
         ) as client:
             response = await client.get("/api/chat/inference-status")
             assert response.status_code == 200
-            assert response.json() == IDLE
+            body = response.json()
+            assert body.pop("model_status") in {"loading", "unavailable"}
+            assert body == IDLE
 
             activity: InferenceActivity = app.state.inference_activity
             activity.background_acquired("summary")
             response = await client.get("/api/chat/inference-status")
-            assert response.json() == {
+            body = response.json()
+            assert body.pop("model_status") in {"loading", "unavailable"}
+            assert body == {
                 "active": "background",
                 "background_kind": "summary",
                 "foreground_waiting": False,
@@ -139,7 +143,9 @@ async def test_inference_status_endpoint_reports_tracker_state(tmp_path: Path) -
             activity.foreground_wait_cancelled()
             activity.background_released()
             response = await client.get("/api/chat/inference-status")
-            assert response.json() == IDLE
+            body = response.json()
+            assert body.pop("model_status") in {"loading", "unavailable"}
+            assert body == IDLE
 
 
 @pytest.mark.asyncio
@@ -163,6 +169,7 @@ async def test_send_queued_behind_background_is_reported_until_it_runs(
                 if status["foreground_waiting"]:
                     break
                 await asyncio.sleep(0.05)
+            assert status.pop("model_status") in {"loading", "unavailable"}
             assert status == {
                 "active": "background",
                 "background_kind": "summary",
@@ -181,6 +188,7 @@ async def test_send_queued_behind_background_is_reported_until_it_runs(
             # cycle right after the turn; the status must settle to idle.
             for _ in range(100):
                 status = (await client.get("/api/chat/inference-status")).json()
+                status.pop("model_status", None)
                 if status == IDLE:
                     break
                 await asyncio.sleep(0.05)

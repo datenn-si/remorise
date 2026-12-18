@@ -334,6 +334,9 @@ async def worker_loop(app: Any) -> None:
     activity: InferenceActivity = app.state.inference_activity
     notify: asyncio.Event = app.state.job_notify
     next_retention_at = 0.0
+    warmup = getattr(app.state, "model_warmup", None)
+    if warmup is not None:
+        await warmup
     while True:
         try:
             async with session_factory() as session:

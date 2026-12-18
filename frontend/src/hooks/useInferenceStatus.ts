@@ -61,7 +61,8 @@ export function useInferenceStatus(options?: InferenceStatusOptions): {
           current.active !== next.active ||
           current.background_kind !== next.background_kind ||
           current.foreground_waiting !== next.foreground_waiting ||
-          current.foreground_phase !== next.foreground_phase
+          current.foreground_phase !== next.foreground_phase ||
+          current.model_status !== next.model_status
         ) {
           current = next;
           setStatus(next);

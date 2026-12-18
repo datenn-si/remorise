@@ -373,6 +373,8 @@ export function ChatPage() {
     setReconnecting(false);
   };
   const showOfflineBanner = online === false && !character.error && !chat.banner;
+  const modelStatus = inferenceStatus?.model_status;
+  const showModelBanner = online !== false && modelStatus !== undefined && modelStatus !== 'ready';
   // The plain-http notice shows once until dismissed (the dismissal
   // is a stored preference); the settings page always shows it.
   const [plainHttpRemote] = useState(
@@ -637,6 +639,7 @@ export function ChatPage() {
         (spriteGlFailed && !spriteGlNoticeDismissed) ||
         (chat.banner && chat.banner.text !== character.error) ||
         showOfflineBanner ||
+        showModelBanner ||
         showInsecureNotice) && (
         <div
           ref={bannerRef}
@@ -659,6 +662,18 @@ export function ChatPage() {
                   onRetry={() => void retryOffline()}
                 />
               )}
+            </div>
+          )}
+          {showModelBanner && (
+            <div className="pointer-events-auto">
+              <Banner
+                tone={modelStatus === 'loading' ? 'info' : 'error'}
+                text={
+                  modelStatus === 'loading'
+                    ? '推論バックエンドのモデルを読み込んでいます…'
+                    : '推論バックエンドが起動していません。'
+                }
+              />
             </div>
           )}
           {spriteGlFailed && !spriteGlNoticeDismissed && (
