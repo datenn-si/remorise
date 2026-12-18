@@ -23,16 +23,16 @@ jobs:
           files="$(git diff --name-only "$BASE_SHA...$HEAD_SHA")"
           echo "$files"
           match() {
-            if printf '%s\n' "$files" | grep -qE "$2"; then
+            if printf '%s\n' "$files" | grep -P "$2" | grep -qvP "${3:-^$}"; then
               echo "$1=true" >> "$GITHUB_OUTPUT"
             else
               echo "$1=false" >> "$GITHUB_OUTPUT"
             fi
           }
-          match backend '^(backend/|characters/|\.github/workflows/ci\.yml$)'
-          match frontend '^(frontend/|\.github/workflows/ci\.yml$)'
+          match backend '^(backend/|characters/|\.github/workflows/ci\.yml$)' '^backend/.*\.md$'
+          match frontend '^(frontend/|\.github/workflows/ci\.yml$)' '^frontend/(?!src/content/).*\.md$'
           match docs '(\.md$|^scripts/fmt-docs\.mjs$|^frontend/package\.json$|^\.github/workflows/ci\.yml$)'
-          match launcher '^(launcher/|launcher\.(bat|sh)$|\.github/workflows/ci\.yml$)'
+          match launcher '^(launcher/|launcher\.(bat|sh)$|\.github/workflows/ci\.yml$)' '^launcher/.*\.md$'
 
   backend:
     needs: changes
