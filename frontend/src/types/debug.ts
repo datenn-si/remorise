@@ -28,6 +28,20 @@ export type DebugSummary = {
   created_at: string;
 };
 
+/** A raw LLM call log row from `GET /api/debug/raw-logs`. */
+export type DebugRawLog = {
+  id: number;
+  kind: string;
+  request: string;
+  response: string | null;
+  error: string | null;
+  message_id: number | null;
+  job_id: number | null;
+  start_message_id: number | null;
+  end_message_id: number | null;
+  created_at: string;
+};
+
 export type PipelineStatus = {
   summarized_until_message_id: number | null;
   unsummarized_messages: number;

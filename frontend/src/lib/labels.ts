@@ -81,6 +81,17 @@ const JOB_STATUS_LABELS: Record<string, string> = {
   failed: '失敗',
 };
 
+const RAW_LOG_KIND_LABELS: Record<string, string> = {
+  memory_agent: '前段処理',
+  emotion: '感情判定',
+  chat: 'メイン生成',
+  summary: '要約',
+};
+
+export function rawLogKindLabel(kind: string): string {
+  return RAW_LOG_KIND_LABELS[kind] ?? kind;
+}
+
 export function jobKindLabel(kind: string): string {
   return JOB_KIND_LABELS[kind] ?? kind;
 }

@@ -1,6 +1,7 @@
 export const AWAY_PATHS = new Set([
   '/memories',
   '/pipeline',
+  '/raw-logs',
   '/settings',
   '/settings/about',
   '/settings/about/credit',

@@ -548,6 +548,9 @@ export function ChatPage() {
                     <span className="icon-[mdi--cube-outline] text-xl" aria-hidden="true" />
                   </Link>
                 )}
+                <Link to="/raw-logs" className={iconButtonClass} aria-label="生ログ" title="生ログ">
+                  <span className="icon-[mdi--file-document-outline] text-xl" aria-hidden="true" />
+                </Link>
                 <Link
                   to="/pipeline"
                   className={iconButtonClass}

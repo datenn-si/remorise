@@ -1,4 +1,4 @@
-import type { DebugJob, DebugSummary, PipelineStatus } from '../types/debug';
+import type { DebugJob, DebugRawLog, DebugSummary, PipelineStatus } from '../types/debug';
 import { request } from './api';
 
 /**
@@ -13,6 +13,16 @@ export function getDebugSummaries(signal?: AbortSignal): Promise<DebugSummary[]>
   return request<{ summaries: DebugSummary[] }>('/api/debug/history', { signal }).then(
     (response) => response.summaries,
   );
+}
+
+export function listDebugRawLogs(
+  kind?: string,
+  limit = 50,
+  signal?: AbortSignal,
+): Promise<DebugRawLog[]> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (kind) params.set('kind', kind);
+  return request<DebugRawLog[]>(`/api/debug/raw-logs?${params.toString()}`, { signal });
 }
 
 export function getPipelineStatus(signal?: AbortSignal): Promise<PipelineStatus> {
