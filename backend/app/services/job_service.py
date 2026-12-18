@@ -122,7 +122,10 @@ async def maybe_enqueue_summary(
 ) -> PostJob | None:
     """Enqueue a summary when the latest turn's context crossed the ratio.
 
-    The decision uses that turn's raw usage (prompt + completion). Only
+    The decision uses that turn's raw usage (prompt + completion), and
+    only once per turn: a summary newer than the latest assistant turn
+    means that turn already triggered one, so wait for the next turn
+    instead of rejudging with its pre-summary usage. Only
     a turn with no usage falls back to tokenizing the unsummarized
     context. The range then keeps the protected tail and enough older
     messages to land on ``context_target_ratio``. Counting missing
@@ -134,6 +137,10 @@ async def maybe_enqueue_summary(
     rows = await _unsummarized_messages(session, covered_until)
     if not rows:
         return None
+    if summary is not None:
+        latest_assistant = next((row for row in reversed(rows) if row.role == "assistant"), None)
+        if latest_assistant is not None and summary.created_at >= latest_assistant.created_at:
+            return None
     threshold = int(settings.llm_context_size * settings.context_summary_ratio)
     usage = _latest_turn_usage(rows)
     if usage is None:

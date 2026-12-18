@@ -87,6 +87,37 @@ async def test_maybe_enqueue_summary_below_ratio_does_nothing(tmp_path: Path) ->
 
 
 @pytest.mark.asyncio
+async def test_maybe_enqueue_summary_waits_for_the_next_turn(tmp_path: Path) -> None:
+    engine, factory = await make_factory(tmp_path)
+    ids = await add_messages(factory, 30)
+    settings = Settings(
+        llm_context_size=1000,
+        context_summary_ratio=0.5,
+        context_target_ratio=0.3,
+        summary_protected_messages=4,
+    )
+    character = CharacterConfig(name="テスト")
+    async with factory() as session:
+        session.add(
+            Summary(
+                content="要約テキスト",
+                start_message_id=ids[0],
+                end_message_id=ids[9],
+                active=True,
+            )
+        )
+        await session.commit()
+        assert await job_service.maybe_enqueue_summary(session, settings, character) is None
+        assert (await session.scalars(select(PostJob))).all() == []
+    await add_messages(factory, 2)
+    async with factory() as session:
+        job = await job_service.maybe_enqueue_summary(session, settings, character)
+        assert job is not None
+        assert job.start_message_id == ids[10]
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
 async def test_execute_summary_job_creates_the_summary(tmp_path: Path) -> None:
     engine, factory = await make_factory(tmp_path)
     ids = await add_messages(factory, 4)
