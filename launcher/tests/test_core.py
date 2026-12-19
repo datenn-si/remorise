@@ -39,6 +39,13 @@ def test_ansi_to_html_supports_extended_colors_and_escapes():
     assert "&lt;error&gt;" in html
 
 
+def test_ansi_to_html_preserves_quotes_and_closes_unterminated_style():
+    html = core.ansi_to_html('\x1b[31m"red"')
+    assert '"red"' in html
+    assert "&quot;" not in html
+    assert html.endswith("</span>")
+
+
 def test_env_new_key_is_appended_and_quoted_when_needed():
     rendered = core.render_env_text("", {"REMORISE_DATA_DIR": "C:/My Documents/Remorise"})
     assert core.parse_env_text(rendered) == {"REMORISE_DATA_DIR": "C:/My Documents/Remorise"}

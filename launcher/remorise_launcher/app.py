@@ -16,7 +16,7 @@ import webbrowser
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QTextCharFormat
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -780,6 +780,7 @@ class LauncherWindow(QMainWindow):
 
     def _append_log(self, line: str) -> None:
         self._log.append(core.ansi_to_html(line))
+        self._log.setCurrentCharFormat(QTextCharFormat())
 
     def closeEvent(self, event) -> None:
         if self._runner.running:

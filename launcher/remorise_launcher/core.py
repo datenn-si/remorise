@@ -152,7 +152,7 @@ def ansi_to_html(text: str) -> str:
             css.append(f"color:{foreground}")
         if background:
             css.append(f"background-color:{background}")
-        escaped = html.escape(value)
+        escaped = html.escape(value, quote=False)
         if css:
             output.append(f'<span style="{";".join(css)}">{escaped}</span>')
         else:
