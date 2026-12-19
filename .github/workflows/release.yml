@@ -72,30 +72,39 @@ jobs:
           pnpm build
       - name: Download bundled uv
         shell: bash
+        env:
+          UV_ASSET: ${{ matrix.uv_asset }}
+          UV_SHA256: ${{ matrix.uv_sha256 }}
         run: |
-          curl -fsSL -o "${{ matrix.uv_asset }}" \
-            "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/${{ matrix.uv_asset }}"
-          echo "${{ matrix.uv_sha256 }}  ${{ matrix.uv_asset }}" | sha256sum -c -
+          curl -fsSL -o "$UV_ASSET" \
+            "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/${UV_ASSET}"
+          echo "${UV_SHA256}  ${UV_ASSET}" | sha256sum -c -
       - name: Package archive
         shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          UV_ASSET: ${{ matrix.uv_asset }}
         run: |
           PY=$(command -v python3 || command -v python)
           "$PY" scripts/package_release.py \
             --version "$VERSION" \
-            --platform "${{ matrix.platform }}" \
-            --uv-archive "${{ matrix.uv_asset }}" \
+            --platform "$PLATFORM" \
+            --uv-archive "$UV_ASSET" \
             --out dist-release
       - name: Smoke test the archive (Unix)
         if: runner.os != 'Windows'
         shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          LAUNCHER: ${{ matrix.launcher }}
         run: |
           mkdir -p "$RUNNER_TEMP/smoke"
-          tar -xzf "dist-release/remorise-${{ matrix.platform }}.tar.gz" \
+          tar -xzf "dist-release/remorise-${PLATFORM}.tar.gz" \
             -C "$RUNNER_TEMP/smoke"
           cd "$RUNNER_TEMP/smoke/Remorise/remorise-${VERSION}"
           printf 'LLM_BASE_URL=http://127.0.0.1:8080/v1\nLLM_API_KEY=dummy\nLLM_MODEL=dummy\n' \
             > backend/.env
-          "./${{ matrix.launcher }}" > smoke.log 2>&1 &
+          "./${LAUNCHER}" > smoke.log 2>&1 &
           ok=""
           for i in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:8000/api/chat/inference-status; then ok=1; break; fi
@@ -156,7 +165,6 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           cd artifacts
-          sha256sum remorise-* > SHA256SUMS.txt
           sed "s/{{tag}}/$GITHUB_REF_NAME/g" ../.github/release-header.md > notes-header.md
           {
             echo
@@ -164,11 +172,11 @@ jobs:
             echo
             echo "| ファイル | SHA256 |"
             echo "| --- | --- |"
-            while read -r hash file; do
+            sha256sum remorise-* | while read -r hash file; do
               echo "| \`$file\` | \`$hash\` |"
-            done < SHA256SUMS.txt
+            done
           } >> notes-header.md
-          gh release create "$GITHUB_REF_NAME" remorise-* SHA256SUMS.txt \
+          gh release create "$GITHUB_REF_NAME" remorise-* \
             --draft \
             --title "$GITHUB_REF_NAME" \
             --notes "$(cat notes-header.md)" \
