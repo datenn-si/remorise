@@ -31,13 +31,13 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMainWindow,
     QMessageBox,
-    QPlainTextEdit,
     QProgressDialog,
     QPushButton,
     QRadioButton,
     QScrollArea,
     QSplitter,
     QTabWidget,
+    QTextEdit,
     QVBoxLayout,
     QWidget,
 )
@@ -536,9 +536,9 @@ class LauncherWindow(QMainWindow):
         splitter.setStretchFactor(1, 2)
         layout.addWidget(splitter, 1)
 
-        self._log = QPlainTextEdit()
+        self._log = QTextEdit()
         self._log.setReadOnly(True)
-        self._log.setMaximumBlockCount(2000)
+        self._log.document().setMaximumBlockCount(2000)
         layout.addWidget(self._log, 1)
         return page
 
@@ -779,7 +779,7 @@ class LauncherWindow(QMainWindow):
         webbrowser.open(core.server_url(self._mode(), self._host_input.text()))
 
     def _append_log(self, line: str) -> None:
-        self._log.appendPlainText(line)
+        self._log.append(core.ansi_to_html(line))
 
     def closeEvent(self, event) -> None:
         if self._runner.running:

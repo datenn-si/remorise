@@ -25,6 +25,20 @@ def test_env_empty_value_unsets_instead_of_writing_empty():
     assert core.parse_env_text(rendered) == {}
 
 
+def test_ansi_to_html_styles_and_resets():
+    html = core.ansi_to_html("\x1b[31mred\x1b[1;32m bold green\x1b[0m plain")
+    assert 'style="color:#800000"' in html
+    assert 'style="font-weight:bold;color:#008000"' in html
+    assert html.endswith(" plain")
+    assert "\x1b" not in html
+
+
+def test_ansi_to_html_supports_extended_colors_and_escapes():
+    html = core.ansi_to_html("\x1b[38;5;196m<error>\x1b[0m")
+    assert "color:#ff0000" in html
+    assert "&lt;error&gt;" in html
+
+
 def test_env_new_key_is_appended_and_quoted_when_needed():
     rendered = core.render_env_text("", {"REMORISE_DATA_DIR": "C:/My Documents/Remorise"})
     assert core.parse_env_text(rendered) == {"REMORISE_DATA_DIR": "C:/My Documents/Remorise"}

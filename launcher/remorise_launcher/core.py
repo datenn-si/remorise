@@ -6,6 +6,7 @@ the rules (what a character folder is, how .env is rewritten) live
 in one place.
 """
 
+import html
 import ipaddress
 import json
 import os
@@ -27,6 +28,144 @@ SETTINGS_FILE_NAME = "launcher-settings.json"
 _ENV_LINE = re.compile(r"^(?P<comment>#\s*)?(?P<key>[A-Za-z_][A-Za-z0-9_]*)\s*=(?P<value>.*)$")
 _PROFILE_NAME = re.compile(r"[A-Za-z0-9]+")
 _DATABASE_FILE = re.compile(r"remorise(?:\.([A-Za-z0-9]+))?\.db\Z")
+_ANSI_CSI = re.compile(r"\x1b\[([0-?]*)([ -/]*)([@-~])")
+_ANSI_OSC = re.compile(r"\x1b\][^\x07]*(?:\x07|\x1b\\)")
+
+_ANSI_COLORS = (
+    "#000000",
+    "#800000",
+    "#008000",
+    "#808000",
+    "#000080",
+    "#800080",
+    "#008080",
+    "#c0c0c0",
+    "#808080",
+    "#ff0000",
+    "#00ff00",
+    "#ffff00",
+    "#0000ff",
+    "#ff00ff",
+    "#00ffff",
+    "#ffffff",
+)
+
+
+def _ansi_256_color(index: int) -> str:
+    if index < 16:
+        return _ANSI_COLORS[index]
+    if index < 232:
+        index -= 16
+        blue = index % 6
+        green = (index // 6) % 6
+        red = index // 36
+        values = (0, 95, 135, 175, 215, 255)
+        return f"#{values[red]:02x}{values[green]:02x}{values[blue]:02x}"
+    value = 8 + (index - 232) * 10
+    return f"#{value:02x}{value:02x}{value:02x}"
+
+
+def ansi_to_html(text: str) -> str:
+    """Convert ANSI SGR sequences to HTML for the launcher log pane."""
+    state: dict[str, str | bool | None] = {
+        "bold": False,
+        "italic": False,
+        "underline": False,
+        "reverse": False,
+        "foreground": None,
+        "background": None,
+    }
+
+    def apply_sgr(parameters: str) -> None:
+        values = [int(value) if value else 0 for value in parameters.split(";")]
+        index = 0
+        while index < len(values):
+            code = values[index]
+            if code == 0:
+                state.update(
+                    bold=False,
+                    italic=False,
+                    underline=False,
+                    reverse=False,
+                    foreground=None,
+                    background=None,
+                )
+            elif code == 1:
+                state["bold"] = True
+            elif code == 22:
+                state["bold"] = False
+            elif code == 3:
+                state["italic"] = True
+            elif code == 23:
+                state["italic"] = False
+            elif code == 4:
+                state["underline"] = True
+            elif code == 24:
+                state["underline"] = False
+            elif code == 7:
+                state["reverse"] = True
+            elif code == 27:
+                state["reverse"] = False
+            elif 30 <= code <= 37:
+                state["foreground"] = _ANSI_COLORS[code - 30]
+            elif 40 <= code <= 47:
+                state["background"] = _ANSI_COLORS[code - 40]
+            elif 90 <= code <= 97:
+                state["foreground"] = _ANSI_COLORS[code - 90 + 8]
+            elif 100 <= code <= 107:
+                state["background"] = _ANSI_COLORS[code - 100 + 8]
+            elif code == 39:
+                state["foreground"] = None
+            elif code == 49:
+                state["background"] = None
+            elif code in (38, 48) and index + 1 < len(values):
+                key = "foreground" if code == 38 else "background"
+                mode = values[index + 1]
+                if mode == 5 and index + 2 < len(values):
+                    state[key] = _ansi_256_color(values[index + 2])
+                    index += 2
+                elif mode == 2 and index + 4 < len(values):
+                    red, green, blue = values[index + 2 : index + 5]
+                    state[key] = f"#{red:02x}{green:02x}{blue:02x}"
+                    index += 4
+            index += 1
+
+    text = _ANSI_OSC.sub("", text)
+    output: list[str] = []
+    position = 0
+
+    def append_text(value: str) -> None:
+        if not value:
+            return
+        css: list[str] = []
+        if state["bold"]:
+            css.append("font-weight:bold")
+        if state["italic"]:
+            css.append("font-style:italic")
+        if state["underline"]:
+            css.append("text-decoration:underline")
+        foreground = state["foreground"]
+        background = state["background"]
+        if state["reverse"]:
+            foreground, background = background, foreground
+        if foreground:
+            css.append(f"color:{foreground}")
+        if background:
+            css.append(f"background-color:{background}")
+        escaped = html.escape(value)
+        if css:
+            output.append(f'<span style="{";".join(css)}">{escaped}</span>')
+        else:
+            output.append(escaped)
+
+    for match in _ANSI_CSI.finditer(text):
+        append_text(text[position : match.start()])
+        parameters, intermediate, final = match.group(1), match.group(2), match.group(3)
+        if final == "m" and not intermediate:
+            apply_sgr(parameters)
+        position = match.end()
+    append_text(text[position:])
+    return "".join(output)
 
 
 def documents_directory() -> Path:
