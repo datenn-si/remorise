@@ -165,7 +165,6 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           cd artifacts
-          sha256sum remorise-* > SHA256SUMS.txt
           sed "s/{{tag}}/$GITHUB_REF_NAME/g" ../.github/release-header.md > notes-header.md
           {
             echo
@@ -173,11 +172,11 @@ jobs:
             echo
             echo "| ファイル | SHA256 |"
             echo "| --- | --- |"
-            while read -r hash file; do
+            sha256sum remorise-* | while read -r hash file; do
               echo "| \`$file\` | \`$hash\` |"
-            done < SHA256SUMS.txt
+            done
           } >> notes-header.md
-          gh release create "$GITHUB_REF_NAME" remorise-* SHA256SUMS.txt \
+          gh release create "$GITHUB_REF_NAME" remorise-* \
             --draft \
             --title "$GITHUB_REF_NAME" \
             --notes "$(cat notes-header.md)" \
