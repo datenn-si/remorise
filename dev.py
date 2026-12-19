@@ -232,6 +232,17 @@ def build_services(
     ]
 
 
+def configure_output(streams=None) -> None:
+    # Child output is decoded as UTF-8, so a cp932 console would fail
+    # on characters like Vite's startup arrow when pump writes it out.
+    if streams is None:
+        streams = (sys.stdout, sys.stderr)
+    for stream in streams:
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
+
+
 def pump(name: str, stream) -> None:
     for line in stream:
         sys.stdout.write(f"[{name}] {line}")
@@ -376,6 +387,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
+    configure_output()
     args = parse_args(argv)
     try:
         host = resolve_host(args.host)

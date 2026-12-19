@@ -242,3 +242,15 @@ def test_build_services_passes_the_profile_to_the_backend():
 def test_parse_args_accepts_a_profile():
     assert dev.parse_args(["--profile", "Shot"]).profile == "Shot"
     assert dev.parse_args([]).profile is None
+
+
+def test_configure_output_reconfigures_streams_to_utf8():
+    calls = []
+
+    class Stream:
+        def reconfigure(self, **kwargs):
+            calls.append(kwargs)
+
+    dev.configure_output([Stream(), object()])
+
+    assert calls == [{"encoding": "utf-8", "errors": "replace"}]
