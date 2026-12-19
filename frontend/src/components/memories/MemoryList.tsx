@@ -31,6 +31,7 @@ export function MemoryList({
               <span className="rounded-full border border-line px-2 py-0.5">
                 {categoryLabel(memory.category)}
               </span>
+              <span>#{memory.id}</span>
               <span>重要度 {memory.importance}/5</span>
               <span>{memory.status === 'forgotten' || !memory.is_active ? '忘却' : '有効'}</span>
               <span>出自 {provenanceLabel(memory.provenance)}</span>

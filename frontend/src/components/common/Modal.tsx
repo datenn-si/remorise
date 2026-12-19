@@ -39,13 +39,13 @@ export function Modal({
         if (!inside) onClose();
       }}
     >
-      <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
+      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
         <h2 id={titleId} className="text-lg">
           {title}
         </h2>
         <button
           type="button"
-          className="rounded-full p-2.5 text-muted hover:text-ink cursor-pointer"
+          className="-mr-2.5 flex rounded-full p-2.5 text-muted hover:text-ink cursor-pointer"
           onClick={onClose}
           aria-label="閉じる"
         >

@@ -63,8 +63,13 @@ function renderPage() {
 }
 
 beforeEach(() => {
-  mockedList.mockResolvedValue({ memories: [STATE_MEMORY], has_more: false });
-  mockedSearch.mockResolvedValue([STATE_MEMORY]);
+  mockedList.mockResolvedValue({
+    memories: [STATE_MEMORY],
+    has_more: false,
+    next_cursor: null,
+    total: 1,
+  });
+  mockedSearch.mockResolvedValue({ memories: [STATE_MEMORY], truncated: false, total: 1 });
   mockedGet.mockResolvedValue(STATE_MEMORY);
 });
 
@@ -76,9 +81,11 @@ afterEach(() => {
 describe('MemoriesPage (read-only)', () => {
   it('shows the period, provenance, and terms in the detail view', async () => {
     renderPage();
+    expect(await screen.findByText('#5')).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: /京都に住んでいる/ }));
 
     expect(await screen.findByText('記憶の詳細')).toBeTruthy();
+    expect(screen.getAllByText('#5').length).toBeGreaterThan(1);
     expect(screen.getAllByText('状態').length).toBeGreaterThan(0);
     expect(screen.getByText('明示')).toBeTruthy();
     expect(screen.getByText(/京都市/)).toBeTruthy();
@@ -98,6 +105,19 @@ describe('MemoriesPage (read-only)', () => {
     expect(screen.queryByText('忘却した記憶も表示')).toBeNull();
   });
 
+  it('searches by ID when the query is #<id>', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: /京都に住んでいる/ });
+
+    fireEvent.change(screen.getByLabelText('検索'), { target: { value: '#5' } });
+    fireEvent.click(screen.getByRole('button', { name: '検索' }));
+
+    await waitFor(() => {
+      expect(mockedSearch).toHaveBeenCalledWith(expect.objectContaining({ query: '#5' }));
+    });
+    expect(await screen.findByText('#5')).toBeTruthy();
+  });
+
   it('reloads from the start when the filter or the query changes', async () => {
     renderPage();
     await screen.findByRole('button', { name: /京都に住んでいる/ });
@@ -106,13 +126,53 @@ describe('MemoriesPage (read-only)', () => {
     await waitFor(() => {
       expect(mockedList).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'forgotten' }));
     });
-    expect(mockedList.mock.lastCall?.[0]?.beforeId).toBeUndefined();
+    expect(mockedList.mock.lastCall?.[0]?.cursor).toBeUndefined();
 
     fireEvent.change(screen.getByLabelText('検索'), { target: { value: '京都' } });
     fireEvent.click(screen.getByRole('button', { name: '検索' }));
     await waitFor(() => {
       expect(mockedSearch).toHaveBeenCalledWith(
         expect.objectContaining({ query: '京都', status: 'forgotten' }),
+      );
+    });
+  });
+
+  it('defaults to relevance while searching and restores the list sort after', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: /京都に住んでいる/ });
+    fireEvent.change(screen.getByLabelText('並び替え'), { target: { value: 'id_asc' } });
+    await waitFor(() => {
+      expect(mockedList).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'id_asc' }));
+    });
+
+    fireEvent.change(screen.getByLabelText('検索'), { target: { value: '京都' } });
+    fireEvent.click(screen.getByRole('button', { name: '検索' }));
+    await waitFor(() => {
+      expect(mockedSearch).toHaveBeenLastCalledWith(
+        expect.objectContaining({ query: '京都', sort: 'relevance' }),
+      );
+    });
+
+    fireEvent.change(screen.getByLabelText('並び替え'), {
+      target: { value: 'importance_desc' },
+    });
+    await waitFor(() => {
+      expect(mockedSearch).toHaveBeenLastCalledWith(
+        expect.objectContaining({ sort: 'importance_desc' }),
+      );
+    });
+
+    fireEvent.change(screen.getByLabelText('検索'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: '検索' }));
+    await waitFor(() => {
+      expect(mockedList).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'id_asc' }));
+    });
+
+    fireEvent.change(screen.getByLabelText('検索'), { target: { value: '京都' } });
+    fireEvent.click(screen.getByRole('button', { name: '検索' }));
+    await waitFor(() => {
+      expect(mockedSearch).toHaveBeenLastCalledWith(
+        expect.objectContaining({ sort: 'importance_desc' }),
       );
     });
   });

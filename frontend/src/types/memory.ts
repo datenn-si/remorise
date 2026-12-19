@@ -7,9 +7,21 @@ export type MemoryStatus = 'active' | 'forgotten';
 /** List and search filter. `all` is every row, not a stored status. */
 export type MemoryStatusFilter = 'all' | MemoryStatus;
 
+export type MemoryCategoryFilter = 'all' | MemoryCategory;
+
+export type MemorySort = 'relevance' | 'id_desc' | 'id_asc' | 'importance_desc' | 'updated_desc';
+
 export type MemoryPage = {
   memories: Memory[];
   has_more: boolean;
+  next_cursor: string | null;
+  total: number;
+};
+
+export type MemorySearchResult = {
+  memories: Memory[];
+  truncated: boolean;
+  total: number;
 };
 
 export type MemoryProvenance = 'explicit' | 'inferred';

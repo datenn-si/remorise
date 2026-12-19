@@ -13,6 +13,7 @@ export function MemoryDetail({ memory }: { memory: Memory }) {
     <div className="space-y-3">
       <p className="whitespace-pre-wrap leading-relaxed">{memory.content}</p>
       <dl className="space-y-1 text-sm">
+        <Row term="ID" value={`#${memory.id}`} />
         <Row term="カテゴリ" value={categoryLabel(memory.category)} />
         <Row
           term="状態"

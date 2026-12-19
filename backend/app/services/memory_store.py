@@ -23,7 +23,12 @@ from app.config import Settings
 from app.database.models import Memory, Message, MessageMemoryLink, Summary, utc_now
 from app.services import memory_lifecycle
 from app.services.memory_lifecycle import as_utc
-from app.services.memory_search import FTS5SearchProvider, classify_terms
+from app.services.memory_search import (
+    FTS5SearchProvider,
+    classify_terms,
+    has_query_operators,
+    search_with_operators,
+)
 
 logger = logging.getLogger(__name__)
 search_provider = FTS5SearchProvider()
@@ -882,4 +887,6 @@ async def search_memories_simple(
     The browsing API uses this. Stage A uses ``agent_search``, which
     is the path that recalls, restores, and stamps access.
     """
+    if has_query_operators(query):
+        return await search_with_operators(session, query, limit, status=status)
     return await search_provider.search(session, query, limit, status=status)

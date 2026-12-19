@@ -50,9 +50,19 @@ beforeEach(() => {
 describe('useMemories', () => {
   it('appends the next id-desc page and stops when the filter changes', async () => {
     mockedList
-      .mockResolvedValueOnce({ memories: [memory(3), memory(2)], has_more: true })
-      .mockResolvedValueOnce({ memories: [memory(1)], has_more: false })
-      .mockResolvedValue({ memories: [memory(4)], has_more: false });
+      .mockResolvedValueOnce({
+        memories: [memory(3), memory(2)],
+        has_more: true,
+        next_cursor: '2',
+        total: 3,
+      })
+      .mockResolvedValueOnce({
+        memories: [memory(1)],
+        has_more: false,
+        next_cursor: null,
+        total: 1,
+      })
+      .mockResolvedValue({ memories: [memory(4)], has_more: false, next_cursor: null, total: 1 });
 
     const { result } = renderHook(() => useMemories());
     await waitFor(() => expect(result.current.loading).toBe(false));
@@ -62,7 +72,7 @@ describe('useMemories', () => {
       await result.current.loadMore();
     });
     expect(mockedList).toHaveBeenLastCalledWith(
-      expect.objectContaining({ status: 'active', beforeId: 2 }),
+      expect.objectContaining({ status: 'active', cursor: '2' }),
     );
     expect(result.current.memories.map((row) => row.id)).toEqual([3, 2, 1]);
     expect(result.current.hasMore).toBe(false);
@@ -71,13 +81,22 @@ describe('useMemories', () => {
       await result.current.search('', 'all');
     });
     expect(mockedList.mock.lastCall?.[0]).toMatchObject({ status: 'all' });
-    expect(mockedList.mock.lastCall?.[0]?.beforeId).toBeUndefined();
+    expect(mockedList.mock.lastCall?.[0]?.cursor).toBeUndefined();
     expect(result.current.memories.map((row) => row.id)).toEqual([4]);
   });
 
   it('searches once in relevance order and does not page that result', async () => {
-    mockedList.mockResolvedValue({ memories: [memory(1)], has_more: true });
-    mockedSearch.mockResolvedValue([memory(9), memory(4)]);
+    mockedList.mockResolvedValue({
+      memories: [memory(1)],
+      has_more: true,
+      next_cursor: '2',
+      total: 3,
+    });
+    mockedSearch.mockResolvedValue({
+      memories: [memory(9), memory(4)],
+      truncated: false,
+      total: 2,
+    });
 
     const { result } = renderHook(() => useMemories());
     await waitFor(() => expect(result.current.loading).toBe(false));

@@ -7,7 +7,7 @@ import { Modal } from '../components/common/Modal';
 import { useMemories } from '../hooks/useMemories';
 import { errorText } from '../lib/errors';
 import { buttonClass, fieldClass } from '../lib/ui';
-import type { Memory, MemoryStatusFilter } from '../types/memory';
+import type { Memory, MemoryCategoryFilter, MemorySort, MemoryStatusFilter } from '../types/memory';
 
 /**
  * Memory browsing is read-only: memories are written, edited, and
@@ -63,34 +63,93 @@ export function MemoriesPage() {
       )}
 
       <form
-        className="mb-4 flex flex-wrap items-end gap-2"
+        className="mb-4 grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-2 sm:flex sm:flex-wrap"
         onSubmit={(event) => {
           event.preventDefault();
           scroller.current?.scrollTo?.(0, 0);
-          void memories.search(memories.query, memories.status);
+          void memories.search(memories.query, memories.status, memories.sort, memories.category);
         }}
       >
-        <label className="min-w-48 flex-1 text-sm">
+        <label className="col-span-4 min-w-48 flex-1 text-sm sm:col-span-1">
           <span className="mb-1 block text-muted">検索</span>
-          <input
-            value={memories.query}
-            className={fieldClass}
-            onChange={(event) => memories.setQuery(event.target.value)}
-          />
+          <span className="flex items-center rounded-xl border border-line bg-canvas pr-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-gold">
+            <input
+              aria-label="検索"
+              value={memories.query}
+              className="min-w-0 flex-1 appearance-none border-none bg-transparent py-2 pr-0 pl-3 text-ink outline-none focus:outline-none focus-visible:outline-none placeholder:text-muted"
+              onChange={(event) => memories.setQuery(event.target.value)}
+            />
+            <span className="pointer-events-none pl-3 text-xs whitespace-nowrap text-muted">
+              {memories.total}件ヒット
+            </span>
+          </span>
         </label>
         <label className="text-sm">
           <span className="mb-1 block text-muted">状態</span>
           <select
-            className={`${fieldClass} cursor-pointer`}
+            className={`${fieldClass} w-full cursor-pointer sm:w-auto`}
             value={memories.status}
             onChange={(event) => {
               scroller.current?.scrollTo?.(0, 0);
-              void memories.search(memories.query, event.target.value as MemoryStatusFilter);
+              void memories.search(
+                memories.query,
+                event.target.value as MemoryStatusFilter,
+                memories.sort,
+                memories.category,
+              );
             }}
           >
             <option value="all">すべて</option>
             <option value="active">有効</option>
             <option value="forgotten">忘却</option>
+          </select>
+        </label>
+        <label className="text-sm">
+          <span className="mb-1 block text-muted">種類</span>
+          <select
+            className={`${fieldClass} w-full cursor-pointer sm:w-auto`}
+            value={memories.category}
+            onChange={(event) => {
+              scroller.current?.scrollTo?.(0, 0);
+              void memories.search(
+                memories.query,
+                memories.status,
+                memories.sort,
+                event.target.value as MemoryCategoryFilter,
+              );
+            }}
+          >
+            <option value="all">すべて</option>
+            <option value="state">状態</option>
+            <option value="event">出来事</option>
+          </select>
+        </label>
+        <label className="text-sm">
+          <span className="mb-1 block text-muted">並び替え</span>
+          <select
+            className={`${fieldClass} w-full cursor-pointer sm:w-auto`}
+            value={
+              memories.query.trim()
+                ? memories.sort
+                : memories.sort === 'relevance'
+                  ? 'id_desc'
+                  : memories.sort
+            }
+            onChange={(event) => {
+              scroller.current?.scrollTo?.(0, 0);
+              void memories.search(
+                memories.query,
+                memories.status,
+                event.target.value as MemorySort,
+                memories.category,
+              );
+            }}
+          >
+            {memories.appliedQuery && <option value="relevance">関連度順</option>}
+            <option value="id_desc">ID降順</option>
+            <option value="id_asc">ID昇順</option>
+            <option value="importance_desc">重要度順</option>
+            <option value="updated_desc">更新順</option>
           </select>
         </label>
         <button type="submit" className={buttonClass} disabled={memories.loading}>
@@ -104,6 +163,11 @@ export function MemoriesPage() {
           loading={memories.loading}
           onOpen={(id) => void openMemory(id)}
         />
+        {memories.truncated && (
+          <p className="py-3 text-center text-sm text-muted">
+            検索結果が100件を超えたため、先頭の100件だけを表示しています。
+          </p>
+        )}
         {memories.loadingMore && (
           <p className="py-3 text-center text-sm text-muted">記憶を読み込んでいます。</p>
         )}

@@ -221,3 +221,135 @@ def _status_params(status: str) -> tuple[str, dict[str, str]]:
     if status in (STATUS_ACTIVE, STATUS_FORGOTTEN):
         return " AND m.status = :status", {"status": status}
     return "", {}
+
+
+_TOKEN_RE = re.compile(r"\s*(?:(\()|(\))|(-)|(#\d+)|([^\s()]+))")
+
+
+def _tokenize_query(query: str) -> list[str]:
+    tokens: list[str] = []
+    pos = 0
+    while pos < len(query):
+        match = _TOKEN_RE.match(query, pos)
+        if not match:
+            break
+        pos = match.end()
+        token = next(group for group in match.groups() if group is not None)
+        if token.upper() in ("AND", "OR"):
+            tokens.append(token.upper())
+        else:
+            tokens.append(token)
+    return tokens
+
+
+class _QueryParser:
+    """Browsing-search grammar: juxtaposition and OR, AND (tighter),
+    parentheses, and -term exclusion. A #<id> term matches that id."""
+
+    def __init__(self, tokens: list[str]) -> None:
+        self.tokens = tokens
+        self.pos = 0
+
+    def parse(self):
+        node = self._or()
+        return node
+
+    def _peek(self) -> str | None:
+        return self.tokens[self.pos] if self.pos < len(self.tokens) else None
+
+    def _next(self) -> str | None:
+        token = self._peek()
+        self.pos += 1
+        return token
+
+    def _or(self):
+        node = self._and()
+        while True:
+            token = self._peek()
+            if token == "OR":
+                self._next()
+                node = ("or", node, self._and())
+            elif token == "-":
+                node = ("and", node, self._unary())
+            elif token is not None and token not in (")", "AND"):
+                node = ("or", node, self._and())
+            else:
+                return node
+
+    def _and(self):
+        node = self._unary()
+        while self._peek() == "AND":
+            self._next()
+            node = ("and", node, self._unary())
+        return node
+
+    def _unary(self):
+        if self._peek() == "-":
+            self._next()
+            return ("not", self._unary())
+        return self._atom()
+
+    def _atom(self):
+        token = self._next()
+        if token == "(":
+            node = self._or()
+            if self._peek() == ")":
+                self._next()
+            return node
+        return ("term", token or "")
+
+
+def _term_hit(memory: Memory, term: str) -> bool:
+    if term.startswith("#") and term[1:].isdigit():
+        return memory.id == int(term[1:])
+    needle = term.lower()
+    haystacks = [memory.content or "", memory.category or ""]
+    haystacks.extend(memory.keywords or [])
+    haystacks.extend(memory.specific_terms or [])
+    return any(needle in hay.lower() for hay in haystacks)
+
+
+def _evaluate(node, memory: Memory) -> bool:
+    kind = node[0]
+    if kind == "term":
+        return _term_hit(memory, node[1])
+    if kind == "not":
+        return not _evaluate(node[1], memory)
+    if kind == "and":
+        return _evaluate(node[1], memory) and _evaluate(node[2], memory)
+    return _evaluate(node[1], memory) or _evaluate(node[2], memory)
+
+
+def _positive_terms(node, negated: bool = False) -> list[str]:
+    if node[0] == "term":
+        return [] if negated else [node[1]]
+    if node[0] == "not":
+        return _positive_terms(node[1], True)
+    return _positive_terms(node[1], negated) + _positive_terms(node[2], negated)
+
+
+def has_query_operators(query: str) -> bool:
+    tokens = _tokenize_query(query)
+    return any(
+        token in ("AND", "OR", "(", ")", "-") or re.fullmatch(r"#\d+", token) for token in tokens
+    )
+
+
+async def search_with_operators(
+    session: AsyncSession, query: str, limit: int, *, status: str
+) -> list[Memory]:
+    node = _QueryParser(_tokenize_query(query)).parse()
+    statement = select(Memory)
+    if status in (STATUS_ACTIVE, STATUS_FORGOTTEN):
+        statement = statement.where(Memory.status == status)
+    rows = list((await session.scalars(statement)).all())
+    matched = [row for row in rows if _evaluate(node, row)]
+    terms = _positive_terms(node)
+
+    def score(row: Memory) -> tuple:
+        hits = sum(1 for term in terms if _term_hit(row, term))
+        reinforced = row.last_reinforced_at
+        return (hits, row.importance or 0, reinforced.timestamp() if reinforced else 0.0)
+
+    matched.sort(key=score, reverse=True)
+    return matched[:limit]

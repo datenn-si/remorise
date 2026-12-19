@@ -25,6 +25,7 @@ import {
   type TimelineSummary,
 } from '../../lib/timeline';
 import { buttonClass } from '../../lib/ui';
+import { MemoryIdButton, MemoryIdList } from '../memories/MemoryDetailModal';
 import type { DisplayMessage, StateAnalysis, ToolDebug, UsageDebug } from '../../types/chat';
 import type { DebugJob, DebugSummary } from '../../types/debug';
 
@@ -581,7 +582,7 @@ function FrontStageRow({
             {search && search.searches.length > 0 ? (
               <ul className="mt-1 space-y-0.5">
                 {search.searches.map((entry, index) => (
-                  <li key={index} className="break-words">
+                  <li key={index} className="wrap-break-word">
                     検索: <span className="text-ink">{entry.terms.join('、') || '（語なし）'}</span>
                     {entry.pointing ? '（指摘あり）' : ''} → {searchResultLabel(entry.result)}
                   </li>
@@ -591,8 +592,12 @@ function FrontStageRow({
             {search && search.disclosed.length > 0 ? (
               <ul className="mt-1 space-y-0.5">
                 {search.disclosed.map((hit) => (
-                  <li key={hit.id} className="break-words text-ink">
-                    #{hit.id} {hit.content}（{deliveryLabel(hit.delivery)}）
+                  <li key={hit.id} className="wrap-break-word text-ink">
+                    <MemoryIdButton id={hit.id} />{' '}
+                    <span className="rounded-full border border-line px-1.5 py-px text-[10px]">
+                      {deliveryLabel(hit.delivery)}
+                    </span>{' '}
+                    {hit.content}
                   </li>
                 ))}
               </ul>
@@ -600,13 +605,19 @@ function FrontStageRow({
               <p className="mt-1">開示された記憶はありません。</p>
             ) : null}
             {search && search.recalled_ids.length > 0 ? (
-              <p className="mt-1">想起: {search.recalled_ids.map((id) => `#${id}`).join(' ')}</p>
+              <p className="mt-1">
+                想起: <MemoryIdList ids={search.recalled_ids} />
+              </p>
             ) : null}
             {search && search.restored_ids.length > 0 ? (
-              <p className="mt-1">復帰: {search.restored_ids.map((id) => `#${id}`).join(' ')}</p>
+              <p className="mt-1">
+                復帰: <MemoryIdList ids={search.restored_ids} />
+              </p>
             ) : null}
             {search && search.created_ids.length > 0 ? (
-              <p className="mt-1">新規作成: {search.created_ids.map((id) => `#${id}`).join(' ')}</p>
+              <p className="mt-1">
+                新規作成: <MemoryIdList ids={search.created_ids} />
+              </p>
             ) : null}
             {search && search.notification_terms.length > 0 ? (
               <p className="mt-1">
@@ -616,7 +627,7 @@ function FrontStageRow({
             ) : null}
             {search && search.ask_back_ids.length > 0 ? (
               <p className="mt-1">
-                時期の聞き返し対象: {search.ask_back_ids.map((id) => `#${id}`).join(' ')}
+                時期の聞き返し対象: <MemoryIdList ids={search.ask_back_ids} />
               </p>
             ) : null}
           </>
@@ -661,7 +672,7 @@ function SummaryRow({
         </BlockToggle>
         {open &&
           (summary.content ? (
-            <p className="mt-1 break-words whitespace-pre-wrap">{summary.content}</p>
+            <p className="mt-1 wrap-break-word whitespace-pre-wrap">{summary.content}</p>
           ) : (
             <p className="mt-1">（本文を取得できませんでした）</p>
           ))}
@@ -742,7 +753,7 @@ function StateAnalysisDetails({ analysis }: { analysis: StateAnalysis }) {
           : ''}
       </dd>
       <dt>気分</dt>
-      <dd className="break-words text-ink">{analysis.emotion.mood}</dd>
+      <dd className="wrap-break-word text-ink">{analysis.emotion.mood}</dd>
       <dt>好感度</dt>
       <dd className="text-ink">
         {analysis.affinity.delta > 0 ? '+' : ''}
@@ -751,7 +762,7 @@ function StateAnalysisDetails({ analysis }: { analysis: StateAnalysis }) {
       {analysis.affinity.reason ? (
         <>
           <dt>理由</dt>
-          <dd className="break-words text-ink">{analysis.affinity.reason}</dd>
+          <dd className="wrap-break-word text-ink">{analysis.affinity.reason}</dd>
         </>
       ) : null}
     </dl>
