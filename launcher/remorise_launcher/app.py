@@ -463,7 +463,8 @@ class LauncherWindow(QMainWindow):
             "更新があります",
             f"新しい版 v{version} があります。\n"
             "更新用アーカイブをダウンロードしますか？\n"
-            "ダウンロード後、Remorise フォルダの update を実行してください。",
+            "ダウンロード後、展開先フォルダの update を実行してください"
+            "（データフォルダではありません）。",
         )
         if answer != QMessageBox.StandardButton.Yes:
             return
@@ -496,7 +497,7 @@ class LauncherWindow(QMainWindow):
             self,
             "ダウンロードが完了しました",
             f"{result.name} を保存しました。\n"  # type: ignore[union-attr]
-            "ランチャーを閉じて、Remorise フォルダの update を実行してください。",
+            "ランチャーを閉じて、展開先フォルダの update を実行してください。",
         )
 
     def _on_tab_changed(self, index: int) -> None:
@@ -553,14 +554,13 @@ class LauncherWindow(QMainWindow):
         self._distribution = distribution
         self._prod_radio.setChecked(distribution or self._settings.mode == "prod")
         self._dev_radio.setChecked(not distribution and self._settings.mode == "dev")
-        self._dev_radio.setEnabled(not distribution)
         self._prod_radio.toggled.connect(lambda _checked: self._sync_controls())
         mode_layout.addWidget(self._prod_radio)
         mode_layout.addWidget(self._dev_radio)
         self._build_checkbox = QCheckBox("起動前にフロントエンドをビルドする（--build）")
         self._build_checkbox.setChecked(not distribution and self._settings.build_before_start)
-        self._build_checkbox.setEnabled(not distribution)
         mode_layout.addWidget(self._build_checkbox)
+        mode_box.setVisible(not distribution)
         layout.addWidget(mode_box)
 
         form = QFormLayout()
@@ -754,7 +754,9 @@ class LauncherWindow(QMainWindow):
             QMessageBox.critical(self, "起動できませんでした", str(error))
             return
         self._status_label.setText(
-            f"実行中: {character.display_name} / {core.server_url(self._settings.mode, host)}"
+            f"実行中: {character.display_name} / "
+            f"プロフィール: {self._settings.profile or 'デフォルト'} / "
+            f"{core.server_url(self._settings.mode, host)}"
         )
         self._sync_controls()
 
