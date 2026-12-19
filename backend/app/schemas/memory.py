@@ -49,3 +49,11 @@ class MemoryPage(BaseModel):
 
     memories: list[MemoryResponse]
     has_more: bool
+    next_cursor: str | None = None
+    total: int = 0
+
+
+class MemorySearchResult(BaseModel):
+    memories: list[MemoryResponse]
+    truncated: bool = False
+    total: int = 0

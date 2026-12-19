@@ -192,7 +192,7 @@ describe('MessageList', () => {
     const text = container.textContent ?? '';
     expect(text).toContain('前段処理');
     expect(text).toContain('京都、旅行');
-    expect(text).toContain('#7 ユーザーは京都旅行を計画している');
+    expect(text).toContain('#7 想起 ユーザーは京都旅行を計画している');
     expect(text).toContain('想起');
     expect(text).toContain('パイプライン処理');
     expect(text).toContain('要約ジョブ #5');

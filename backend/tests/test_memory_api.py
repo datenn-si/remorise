@@ -158,7 +158,7 @@ async def test_memory_search_passes_the_limit_through_and_skips_lifecycle(
                     "/api/memories/search",
                     params={"query": "京都タワー", "limit": 100},
                 )
-            ).json()
+            ).json()["memories"]
             assert len(ranked) == 56
             assert ranked[0]["id"] < ranked[-1]["id"]
             assert all(row["status"] == "active" for row in ranked)
@@ -168,7 +168,7 @@ async def test_memory_search_passes_the_limit_through_and_skips_lifecycle(
                     "/api/memories/search",
                     params={"query": "京都タワー", "limit": 55},
                 )
-            ).json()
+            ).json()["memories"]
             assert [row["id"] for row in page] == [row["id"] for row in ranked[:55]]
 
             forgotten = (
@@ -176,7 +176,7 @@ async def test_memory_search_passes_the_limit_through_and_skips_lifecycle(
                     "/api/memories/search",
                     params={"query": "京都タワー", "status": "forgotten", "limit": 100},
                 )
-            ).json()
+            ).json()["memories"]
             assert [row["content"] for row in forgotten] == ["京都タワーの昔話"]
             assert forgotten[0]["status"] == "forgotten"
             assert forgotten[0]["restoration_count"] == 0
@@ -190,3 +190,129 @@ async def test_memory_search_passes_the_limit_through_and_skips_lifecycle(
 
             missing = await client.get("/api/memories/search")
             assert missing.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_memory_search_operators_and_id_terms(tmp_path: Path) -> None:
+    rows = [
+        Memory(
+            content="京都旅行の計画",
+            category="state",
+            importance=3,
+            status="active",
+            is_active=True,
+        ),
+        Memory(
+            content="京都の食事", category="state", importance=3, status="active", is_active=True
+        ),
+        Memory(
+            content="大阪旅行の計画",
+            category="state",
+            importance=3,
+            status="active",
+            is_active=True,
+        ),
+    ]
+    await seed(tmp_path, "operators.db", rows)
+    app = app_for(tmp_path, "operators.db")
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+
+            async def contents(query: str) -> set[str]:
+                response = await client.get(
+                    "/api/memories/search", params={"query": query, "limit": 100}
+                )
+                return {row["content"] for row in response.json()["memories"]}
+
+            assert await contents("京都 AND 旅行") == {"京都旅行の計画"}
+            assert await contents("京都 OR 大阪") == {
+                "京都旅行の計画",
+                "京都の食事",
+                "大阪旅行の計画",
+            }
+            assert await contents("(京都 OR 大阪) AND 食事") == {"京都の食事"}
+            assert await contents("京都 -食事") == {"京都旅行の計画"}
+            listed = (
+                await client.get("/api/memories", params={"status": "all", "limit": 100})
+            ).json()["memories"]
+            ids = sorted(row["id"] for row in listed)
+            by_id = await contents(f"#{ids[0]} #{ids[2]}")
+            assert len(by_id) == 2
+            assert await contents(f"#{ids[0]} AND 京都") <= by_id
+
+
+@pytest.mark.asyncio
+async def test_memory_sort_orders(tmp_path: Path) -> None:
+    rows = [
+        Memory(
+            content="京都の一つ目", category="state", importance=1, status="active", is_active=True
+        ),
+        Memory(
+            content="京都の二つ目", category="state", importance=5, status="active", is_active=True
+        ),
+        Memory(
+            content="京都の三つ目", category="state", importance=3, status="active", is_active=True
+        ),
+    ]
+    await seed(tmp_path, "sort.db", rows)
+    app = app_for(tmp_path, "sort.db")
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            listed = (
+                await client.get("/api/memories", params={"sort": "id_asc", "limit": 100})
+            ).json()["memories"]
+            assert [row["content"] for row in listed] == [
+                "京都の一つ目",
+                "京都の二つ目",
+                "京都の三つ目",
+            ]
+            searched = (
+                await client.get(
+                    "/api/memories/search",
+                    params={"query": "京都", "sort": "importance_desc", "limit": 100},
+                )
+            ).json()["memories"]
+            assert [row["importance"] for row in searched] == [5, 3, 1]
+
+
+@pytest.mark.asyncio
+async def test_memory_list_pages_in_every_sort_and_search_truncates(tmp_path: Path) -> None:
+    rows = [
+        Memory(
+            content=f"京都の記憶{index}",
+            category="state",
+            importance=(index % 5) + 1,
+            status="active",
+            is_active=True,
+        )
+        for index in range(12)
+    ]
+    await seed(tmp_path, "paging.db", rows)
+    app = app_for(tmp_path, "paging.db")
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            for sort in ("id_desc", "id_asc", "importance_desc", "updated_desc"):
+                seen: list[int] = []
+                cursor = None
+                for _ in range(4):
+                    params = {"sort": sort, "limit": 5}
+                    if cursor:
+                        params["cursor"] = cursor
+                    page = (await client.get("/api/memories", params=params)).json()
+                    seen.extend(row["id"] for row in page["memories"])
+                    cursor = page["next_cursor"]
+                    if not page["has_more"]:
+                        break
+                assert len(seen) == 12, sort
+                assert len(set(seen)) == 12, sort
+            result = (
+                await client.get("/api/memories/search", params={"query": "京都", "limit": 5})
+            ).json()
+            assert len(result["memories"]) == 5
+            assert result["truncated"] is True
